@@ -272,6 +272,8 @@ pub fn uninstall_envku(app_handle: tauri::AppHandle, delete_data: bool) -> Resul
         let processes = vec![
             "httpd.exe",
             "mysqld.exe",
+            "postgres.exe",
+            "pg_ctl.exe",
             "redis-server.exe",
             "mailpit.exe",
             "php.exe",
@@ -289,6 +291,7 @@ pub fn uninstall_envku(app_handle: tauri::AppHandle, delete_data: bool) -> Resul
         let services = vec![
             "Apache2.4",
             "mysql-server",
+            "pgsql-server",
             "redis-server",
             "EnvkuApache",
             "EnvkuMySQL",

@@ -8,6 +8,7 @@ interface DashboardTabProps {
   services: {
     Apache: { running: boolean };
     MySQL: { running: boolean };
+    PostgreSQL: { running: boolean };
     Redis: { running: boolean };
   };
 }
@@ -118,6 +119,16 @@ export default function DashboardTab({
                 services.MySQL.running ? "bg-[#bbf7d0] text-[#14532d]" : "bg-[#fecaca] text-[#7f1d1d]"
               }`}>
                 {services.MySQL.running ? "RUNNING" : "OFFLINE"}
+              </span>
+            </span>
+          </div>
+          <div className="flex justify-between items-center bg-[#fffefb] border-2.5 border-[#09090b] p-3.5 shadow-[2px_2px_0px_0px_#09090b]">
+            <span className="text-xs font-bold text-[#18181b]">PostgreSQL Database Server (Port 5432)</span>
+            <span className="flex items-center space-x-2">
+              <span className={`text-[11px] font-black px-2.5 py-0.5 border-2 border-[#09090b] ${
+                services.PostgreSQL.running ? "bg-[#bbf7d0] text-[#14532d]" : "bg-[#fecaca] text-[#7f1d1d]"
+              }`}>
+                {services.PostgreSQL.running ? "RUNNING" : "OFFLINE"}
               </span>
             </span>
           </div>

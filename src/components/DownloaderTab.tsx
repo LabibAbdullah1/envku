@@ -86,6 +86,14 @@ export default function DownloaderTab({
       tag: "MySQL 8.0",
     },
     {
+      id: "pgsql",
+      name: "PostgreSQL Database Server",
+      category: "database",
+      description: "Engine database relasional objek-relasional v18.",
+      installedPath: getPath("pgsql", "pgsql"),
+      tag: "PostgreSQL 18",
+    },
+    {
       id: "redis",
       name: "Redis Cache Server",
       category: "database",

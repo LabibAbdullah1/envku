@@ -14,11 +14,12 @@ interface ServicesTabProps {
   services: {
     Apache: ServiceState;
     MySQL: ServiceState;
+    PostgreSQL: ServiceState;
     Redis: ServiceState;
     Mailpit: ServiceState;
   };
-  handleInstallService: (winServiceName: string, key: "Apache" | "MySQL" | "Redis") => void;
-  toggleService: (key: "Apache" | "MySQL" | "Redis" | "Mailpit") => void;
+  handleInstallService: (winServiceName: string, key: "Apache" | "MySQL" | "PostgreSQL" | "Redis") => void;
+  toggleService: (key: "Apache" | "MySQL" | "PostgreSQL" | "Redis" | "Mailpit") => void;
   handleClearRedis: () => void;
   isLinux?: boolean;
   dirsStatus: { [key: string]: boolean };
@@ -42,6 +43,7 @@ export default function ServicesTab({
 
   const isApacheDownloaded = dirsStatus[getPath("Apache24", "Apache24")] || false;
   const isMySQLDownloaded = dirsStatus[getPath("mysql", "mysql")] || false;
+  const isPgSQLDownloaded = dirsStatus[getPath("pgsql", "pgsql")] || false;
   const isRedisDownloaded = dirsStatus[getPath("redis", "redis")] || false;
 
   return (
@@ -215,6 +217,93 @@ export default function ServicesTab({
                 <button
                   disabled={services.MySQL.checking}
                   onClick={() => handleInstallService("mysql-server", "MySQL")}
+                  className="py-3 px-3.5 bg-[#ffffff] text-[#18181b] border-3 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] text-xs font-black transition flex items-center justify-center space-x-1.5 cursor-pointer shrink-0 uppercase"
+                  title="Reinstall / Register Ulang Service"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reinstall</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* PostgreSQL Card */}
+        <div className="p-6 bg-[#ffffff] border-3 border-[#09090b] shadow-[4px_4px_0px_0px_#09090b] flex flex-col justify-between space-y-6">
+          <div className="space-y-3">
+            <div className="flex justify-between items-start">
+              <span className="text-xs font-black text-[#52525b] uppercase tracking-widest">pgsql-server</span>
+              <span className={`text-[11px] font-black px-2.5 py-1 border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] flex items-center gap-1.5 ${
+                services.PostgreSQL.checking 
+                  ? "bg-[#eae6df] text-[#52525b]" 
+                  : services.PostgreSQL.conflict
+                    ? "bg-[#fef08a] text-[#713f12]"
+                    : services.PostgreSQL.running 
+                      ? "bg-[#bbf7d0] text-[#14532d]" 
+                      : "bg-[#fecaca] text-[#7f1d1d]"
+              }`}>
+                {services.PostgreSQL.checking && <Loader2 className="w-3 h-3 animate-spin" />}
+                {services.PostgreSQL.checking ? "MEMERIKSA" : services.PostgreSQL.conflict ? "KONFLIK" : services.PostgreSQL.running ? "RUNNING" : "STOPPED"}
+              </span>
+            </div>
+            <h3 className="text-lg font-black text-[#09090b]">PostgreSQL Server</h3>
+            <p className="text-xs text-[#52525b] font-medium leading-relaxed">
+              Port aktif: 5432. Engine database objek-relasional dengan superuser <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b]">postgres</code>.
+            </p>
+            {services.PostgreSQL.conflict && (
+              <div className="bg-[#fef08a] border-2.5 border-[#09090b] text-[#713f12] text-xs p-3.5 shadow-[2px_2px_0px_0px_#09090b] flex flex-col gap-2">
+                <div>
+                  <span className="font-black uppercase tracking-wider text-[10px]">Konflik Terdeteksi</span>
+                  <p className="font-semibold leading-relaxed font-mono text-[11px] mt-0.5">{services.PostgreSQL.conflictMessage}</p>
+                </div>
+                {onCutOffPid && services.PostgreSQL.conflictPid && services.PostgreSQL.conflictPid !== 4 && (
+                  <button
+                    onClick={() => onCutOffPid(services.PostgreSQL.conflictPid!)}
+                    className="py-1.5 px-3 bg-[#ef4444] text-[#ffffff] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] hover:bg-[#dc2626] text-[10px] font-black uppercase flex items-center justify-center gap-1.5 cursor-pointer self-start"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    Bebaskan Port (Cut Off PID {services.PostgreSQL.conflictPid})
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 pt-2">
+            {!isPgSQLDownloaded ? (
+              <div className="w-full py-3 bg-[#eae6df] border-2.5 border-[#09090b] text-[#52525b] text-xs font-bold text-center">
+                Silakan pasang PostgreSQL di menu Downloader
+              </div>
+            ) : !services.PostgreSQL.installed ? (
+              <button
+                onClick={() => handleInstallService("pgsql-server", "PostgreSQL")}
+                disabled={services.PostgreSQL.checking}
+                className="w-full py-3 bg-[#fde047] text-[#09090b] border-3 border-[#09090b] shadow-[4px_4px_0px_0px_#09090b] hover:bg-[#fef08a] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_0px_#09090b] text-xs font-black uppercase transition cursor-pointer flex items-center justify-center gap-2"
+              >
+                {services.PostgreSQL.checking ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                Register PostgreSQL {isLinux ? "systemd" : "Windows"} Service
+              </button>
+            ) : (
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <button
+                  disabled={services.PostgreSQL.checking}
+                  onClick={() => toggleService("PostgreSQL")}
+                  className={`flex-1 min-w-[120px] flex items-center justify-center space-x-2 py-3 border-3 border-[#09090b] text-xs font-black transition-all duration-150 cursor-pointer uppercase shadow-[3px_3px_0px_0px_#09090b] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] ${
+                    services.PostgreSQL.checking
+                      ? "bg-[#eae6df] text-[#52525b] cursor-wait"
+                      : services.PostgreSQL.running 
+                        ? "bg-[#fecaca] text-[#7f1d1d] hover:bg-[#fca5a5]" 
+                        : "bg-[#fde047] text-[#09090b] hover:bg-[#fef08a]"
+                  }`}
+                >
+                  {services.PostgreSQL.checking
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : services.PostgreSQL.running ? <Square className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
+                  <span>{services.PostgreSQL.checking ? "Memproses..." : services.PostgreSQL.running ? "Matikan" : "Nyalakan"}</span>
+                </button>
+                <button
+                  disabled={services.PostgreSQL.checking}
+                  onClick={() => handleInstallService("pgsql-server", "PostgreSQL")}
                   className="py-3 px-3.5 bg-[#ffffff] text-[#18181b] border-3 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] text-xs font-black transition flex items-center justify-center space-x-1.5 cursor-pointer shrink-0 uppercase"
                   title="Reinstall / Register Ulang Service"
                 >

@@ -1,1 +1,1 @@
-Pembaruan v1.5.1: Perbaikan critical bug Node.js (startup command error 'node' is not recognized' pada instalasi non-default NVM), pembaruan default NVM path ke C:\NVM untuk kompatibilitas optimal Windows, peningkatan performa PHP-FPM restart, validasi path PHP server yang lebih ketat, serta perbaikan UI kecil.
+Pembaruan v1.5.2: Penambahan PostgreSQL 18 sebagai database server

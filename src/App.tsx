@@ -89,6 +89,7 @@ export default function App() {
     `${dir}${sep}php83`,
     `${dir}${sep}php82`,
     `${dir}${sep}mysql`,
+    `${dir}${sep}pgsql`,
     `${dir}${sep}www${sep}phpmyadmin`,
     `${dir}${sep}composer${sep}composer.phar`,
     `${dir}${sep}redis`,
@@ -125,11 +126,13 @@ export default function App() {
   const [services, setServices] = useState<{
     Apache: { installed: boolean; running: boolean; checking: boolean; conflict?: boolean; conflictMessage?: string; conflictPid?: number };
     MySQL: { installed: boolean; running: boolean; checking: boolean; conflict?: boolean; conflictMessage?: string; conflictPid?: number };
+    PostgreSQL: { installed: boolean; running: boolean; checking: boolean; conflict?: boolean; conflictMessage?: string; conflictPid?: number };
     Redis: { installed: boolean; running: boolean; checking: boolean; conflict?: boolean; conflictMessage?: string; conflictPid?: number };
     Mailpit: { installed: boolean; running: boolean; checking: boolean; conflict?: boolean; conflictMessage?: string; conflictPid?: number };
   }>({
     Apache: { installed: false, running: false, checking: true },
     MySQL: { installed: false, running: false, checking: true },
+    PostgreSQL: { installed: false, running: false, checking: true },
     Redis: { installed: false, running: false, checking: true },
     Mailpit: { installed: false, running: false, checking: true }
   });
@@ -185,8 +188,9 @@ export default function App() {
       const newServices = { ...services };
       
       details.forEach((item) => {
-        let key: "Apache" | "MySQL" | "Redis" | "Mailpit" = "Apache";
+        let key: "Apache" | "MySQL" | "PostgreSQL" | "Redis" | "Mailpit" = "Apache";
         if (item.name === "MySQL") key = "MySQL";
+        else if (item.name === "PostgreSQL") key = "PostgreSQL";
         else if (item.name === "Redis") key = "Redis";
         else if (item.name === "Mailpit") key = "Mailpit";
 
@@ -227,10 +231,11 @@ export default function App() {
   };
 
   // Run Service control (Start/Stop)
-  const toggleService = async (serviceKey: "Apache" | "MySQL" | "Redis" | "Mailpit") => {
+  const toggleService = async (serviceKey: "Apache" | "MySQL" | "PostgreSQL" | "Redis" | "Mailpit") => {
     const currentStatus = services[serviceKey];
     let serviceWinName = "Apache2.4";
     if (serviceKey === "MySQL") serviceWinName = "mysql-server";
+    else if (serviceKey === "PostgreSQL") serviceWinName = "pgsql-server";
     else if (serviceKey === "Redis") serviceWinName = "redis-server";
     else if (serviceKey === "Mailpit") serviceWinName = "mailpit";
     const action = currentStatus.running ? "stop" : "start";
@@ -253,7 +258,7 @@ export default function App() {
   };
 
   // Install Windows Service
-  const handleInstallService = async (serviceWinName: string, serviceKey: "Apache" | "MySQL" | "Redis") => {
+  const handleInstallService = async (serviceWinName: string, serviceKey: "Apache" | "MySQL" | "PostgreSQL" | "Redis") => {
     setServices(prev => ({
       ...prev,
       [serviceKey]: { ...prev[serviceKey], checking: true }

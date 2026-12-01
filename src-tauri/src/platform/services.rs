@@ -10,6 +10,7 @@ fn normalize_service_id(service: &str) -> &str {
     match service {
         "Apache2.4" | "Apache24" | "apache24" | "Apache" | "apache" => "apache",
         "mysql-server" | "MySQL" | "mysql" => "mysql",
+        "pgsql-server" | "PostgreSQL" | "pgsql" | "postgres" => "pgsql",
         "redis-server" | "Redis" | "redis" => "redis",
         "mailpit" | "Mailpit" => "mailpit",
         _ => service,
@@ -31,6 +32,7 @@ pub fn check_service_installed(service: &str) -> Result<bool, String> {
         let service_name = match norm {
             "apache" => "Apache2.4",
             "mysql" => "mysql-server",
+            "pgsql" => "pgsql-server",
             "redis" => "redis-server",
             _ => service,
         };
@@ -101,6 +103,7 @@ pub fn control_service(service: &str, action: &str) -> Result<String, String> {
         let service_name = match norm {
             "apache" => "Apache2.4",
             "mysql" => "mysql-server",
+            "pgsql" => "pgsql-server",
             "redis" => "redis-server",
             _ => service,
         };
@@ -137,6 +140,7 @@ pub fn control_service(service: &str, action: &str) -> Result<String, String> {
             let is_installed = match norm {
                 "apache" => server_dir.join("Apache24").exists() && server_dir.join("config").join("apache2.conf").exists(),
                 "mysql" => server_dir.join("mysql").exists() && server_dir.join("config").join("my.cnf").exists(),
+                "pgsql" => server_dir.join("pgsql").exists(),
                 "redis" => server_dir.join("redis").exists() && server_dir.join("config").join("redis.conf").exists(),
                 "mailpit" => server_dir.join("mailpit").join("mailpit").exists(),
                 _ => true,
@@ -292,6 +296,70 @@ pub fn install_service(service: &str) -> Result<String, String> {
             } else {
                 Err(format!("Gagal menginstal service MySQL: {}", stderr.trim()))
             }
+        } else if norm == "pgsql" {
+            let pgsql_dir = server_dir.join("pgsql");
+            let pg_ctl_exe = pgsql_dir.join("bin").join("pg_ctl.exe");
+            let data_dir = pgsql_dir.join("data");
+
+            if !pg_ctl_exe.exists() {
+                return Err(format!(
+                    "File biner PostgreSQL (pg_ctl.exe) tidak ditemukan di {}. Pastikan PostgreSQL sudah diunduh melalui menu Downloader.",
+                    pg_ctl_exe.to_string_lossy()
+                ));
+            }
+
+            if !data_dir.join("PG_VERSION").exists() {
+                let _ = std::fs::create_dir_all(&data_dir);
+                let initdb_exe = pgsql_dir.join("bin").join("initdb.exe");
+                if initdb_exe.exists() {
+                    let _ = crate::create_hidden_command(&initdb_exe.to_string_lossy())
+                        .args(&[
+                            "-D",
+                            &data_dir.to_string_lossy(),
+                            "-U",
+                            "postgres",
+                            "-A",
+                            "trust",
+                            "-E",
+                            "UTF8",
+                            "--locale=C",
+                        ])
+                        .output();
+                }
+            }
+
+            // Hapus yang lama jika ada
+            let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "postgres.exe"]).output();
+            let _ = crate::create_hidden_command("sc").args(&["stop", "pgsql-server"]).output();
+            let _ = crate::create_hidden_command("sc").args(&["delete", "pgsql-server"]).output();
+            std::thread::sleep(std::time::Duration::from_millis(500));
+
+            let mut cmd = Command::new(&pg_ctl_exe);
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+            let output = cmd
+                .args(&[
+                    "register",
+                    "-N", "pgsql-server",
+                    "-D", &data_dir.to_string_lossy(),
+                    "-S", "demand",
+                ])
+                .output()
+                .map_err(|e| format!("Gagal menginstal service PostgreSQL: {}", e))?;
+
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let combined = format!("{} {}", stdout, stderr);
+
+            let is_success = output.status.success()
+                || combined.contains("already exists");
+
+            if is_success {
+                let _ = crate::create_hidden_command("sc").args(&["config", "pgsql-server", "start=", "demand"]).output();
+                Ok("Service pgsql-server berhasil diinstal (Startup Mode: Manual)".to_string())
+            } else {
+                Err(format!("Gagal menginstal service PostgreSQL: {} {}", stderr.trim(), stdout.trim()))
+            }
         } else if norm == "redis" {
             let redis_dir = server_dir.join("redis");
             let redis_exe = redis_dir.join("redis-server.exe");
@@ -343,6 +411,7 @@ pub fn install_service(service: &str) -> Result<String, String> {
         let is_downloaded = match norm {
             "apache" => server_dir.join("Apache24").exists(),
             "mysql" => server_dir.join("mysql").exists(),
+            "pgsql" => server_dir.join("pgsql").exists(),
             "redis" => server_dir.join("redis").exists(),
             "mailpit" => server_dir.join("mailpit").join("mailpit").exists(),
             _ => true,
@@ -362,6 +431,7 @@ pub fn install_service(service: &str) -> Result<String, String> {
         let system_service = match norm {
             "apache" => "apache2",
             "mysql" => "mysql",
+            "pgsql" => "postgresql",
             "redis" => "redis-server",
             _ => "",
         };
@@ -401,6 +471,21 @@ User=mysql
 RuntimeDirectory=mysqld
 RuntimeDirectoryMode=0755
 ExecStart=/usr/sbin/mysqld --defaults-file=/etc/mysql/envku-my.cnf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+"#.to_string()
+            },
+            "pgsql" => {
+                r#"[Unit]
+Description=Envku PostgreSQL Server
+After=network.target
+
+[Service]
+Type=simple
+User=postgres
+ExecStart=/bin/sh -c 'PG_VER=$(ls /usr/lib/postgresql | sort -V | tail -n1); exec /usr/lib/postgresql/$PG_VER/bin/postgres -D /var/lib/postgresql/$PG_VER/main -c config_file=/etc/postgresql/$PG_VER/main/postgresql.conf'
 Restart=on-failure
 
 [Install]

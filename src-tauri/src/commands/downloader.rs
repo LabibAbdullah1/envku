@@ -46,6 +46,10 @@ fn get_component_urls(component_id: &str) -> Result<ComponentUrls<'static>, Stri
             primary: "https://envku.subly.my.id/packages/win/mysql8.0.zip",
             fallback: "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.39-winx64.zip",
         }),
+        "pgsql" => Ok(ComponentUrls {
+            primary: "https://envku.subly.my.id/packages/win/pgsql18.zip",
+            fallback: "https://get.enterprisedb.com/postgresql/postgresql-18.7-2-windows-x64-binaries.zip",
+        }),
         "phpmyadmin" => Ok(ComponentUrls {
             primary: "https://envku.subly.my.id/packages/common/phpmyadmin.zip",
             fallback: "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip",
@@ -423,6 +427,13 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         }
 
+        if component_id == "pgsql" {
+            let _ = crate::commands::services::control_service("pgsql-server".to_string(), "stop".to_string());
+            let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "postgres.exe"]).output();
+            let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "pg_ctl.exe"]).output();
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+
         if component_id == "redis" {
             let _ = crate::commands::services::control_service("redis-server".to_string(), "stop".to_string());
             let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "redis-server.exe"]).output();
@@ -443,6 +454,10 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
 
         if component_id == "mysql" {
             let _ = crate::commands::services::control_service("mysql".to_string(), "stop".to_string());
+        }
+
+        if component_id == "pgsql" {
+            let _ = crate::commands::services::control_service("pgsql".to_string(), "stop".to_string());
         }
 
         if component_id == "redis" {
@@ -634,6 +649,45 @@ default_authentication_plugin=mysql_native_password
                     let _ = crate::create_hidden_command(&mysqld_path.to_string_lossy())
                             .args(&["--initialize-insecure", "--user=mysql"])
                             .output();
+                    }
+                }
+            }
+            "pgsql" => {
+                let dest = server_dir.join("pgsql");
+                if dest.exists() {
+                    let data_dir = dest.join("data");
+                    if !data_dir.join("PG_VERSION").exists() {
+                        let _ = fs::create_dir_all(&data_dir);
+                        let initdb_path = dest.join("bin").join("initdb.exe");
+                        if initdb_path.exists() {
+                            let _ = crate::create_hidden_command(&initdb_path.to_string_lossy())
+                                .args(&[
+                                    "-D",
+                                    &data_dir.to_string_lossy(),
+                                    "-U",
+                                    "postgres",
+                                    "-A",
+                                    "trust",
+                                    "-E",
+                                    "UTF8",
+                                    "--locale=C",
+                                ])
+                                .output();
+                        }
+                    }
+
+                    // Ensure postgresql.conf uses 127.0.0.1 and port 5432
+                    let pg_conf = data_dir.join("postgresql.conf");
+                    if pg_conf.exists() {
+                        if let Ok(mut conf) = fs::read_to_string(&pg_conf) {
+                            if conf.contains("#listen_addresses = 'localhost'") {
+                                conf = conf.replace("#listen_addresses = 'localhost'", "listen_addresses = '127.0.0.1'");
+                            }
+                            if conf.contains("#port = 5432") {
+                                conf = conf.replace("#port = 5432", "port = 5432");
+                            }
+                            let _ = fs::write(&pg_conf, conf);
+                        }
                     }
                 }
             }
@@ -1084,6 +1138,29 @@ mysqlx-bind-address=127.0.0.1
             emit_progress(&app, &component_id, 100);
             Ok("MySQL Server berhasil diinstal di Linux.".to_string())
         }
+        "pgsql" => {
+            emit_progress(&app, &component_id, 10);
+            run_pkexec_command(&["sh", "-c", "apt-get update || true; apt-get install -y postgresql postgresql-contrib"])?;
+            emit_progress(&app, &component_id, 75);
+
+            // Configure local trust authentication for development convenience
+            let _ = run_pkexec_command(&[
+                "sh",
+                "-c",
+                "for f in /etc/postgresql/*/main/pg_hba.conf; do [ -f \"$f\" ] && sed -i 's/peer$/trust/g; s/scram-sha-256$/trust/g; s/md5$/trust/g' \"$f\"; done",
+            ]);
+
+            let dest_bin_dir = server_dir.join("pgsql").join("bin");
+            fs::create_dir_all(&dest_bin_dir).unwrap_or(());
+            let local_psql = dest_bin_dir.join("psql");
+            if local_psql.exists() || local_psql.is_symlink() {
+                let _ = fs::remove_file(&local_psql);
+            }
+            let _ = std::os::unix::fs::symlink("/usr/bin/psql", &local_psql);
+
+            emit_progress(&app, &component_id, 100);
+            Ok("PostgreSQL Server berhasil diinstal di Linux.".to_string())
+        }
         "redis" => {
             emit_progress(&app, &component_id, 10);
             run_pkexec_command(&["sh", "-c", "apt-get update || true; apt-get install -y redis-server"])?;
@@ -1336,6 +1413,20 @@ pub fn delete_component(component_id: String) -> Result<String, String> {
                 fs::remove_dir_all(&path).map_err(|e| format!("Gagal menghapus folder MySQL: {}", e))?;
             }
             Ok("MySQL Server berhasil dihapus.".to_string())
+        }
+        "pgsql" => {
+            let _ = crate::commands::services::control_service("pgsql-server".to_string(), "stop".to_string());
+            #[cfg(target_os = "windows")]
+            {
+                let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "postgres.exe"]).output();
+                let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "pg_ctl.exe"]).output();
+            }
+
+            let path = server_dir.join("pgsql");
+            if path.exists() {
+                fs::remove_dir_all(&path).map_err(|e| format!("Gagal menghapus folder PostgreSQL: {}", e))?;
+            }
+            Ok("PostgreSQL Server berhasil dihapus.".to_string())
         }
         "redis" => {
             let _ = crate::commands::services::control_service("redis-server".to_string(), "stop".to_string());

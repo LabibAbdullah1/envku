@@ -1,11 +1,11 @@
 {
-  "version": "1.5.1",
-  "notes": "Pembaruan v1.5.1: Perbaikan critical bug Node.js (startup command error 'node' is not recognized' pada instalasi non-default NVM), pembaruan default NVM path ke C:\\NVM untuk kompatibilitas optimal Windows, peningkatan performa PHP-FPM restart, validasi path PHP server yang lebih ketat, serta perbaikan UI kecil.",
-  "pub_date": "2026-11-11T17:08:29.625Z",
+  "version": "1.5.2",
+  "notes": "Pembaruan v1.5.2: Penambahan PostgreSQL 18 sebagai database server",
+  "pub_date": "2026-12-01T09:02:23.726Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://envku.subly.my.id/downloads/Envku_1.5.1_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3MEU1SElsR1puTE5HUUwwR0dDMTd2SmFXWXBweVM0eEdLZmkxekZLckVzZ1d3d0MxUXNoYTdBRWwxaFR6NTVGb09RWVYzVFNTbjlzMlNHeHhvMjVBYVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NDE2OTA4CWZpbGU6RW52a3VfMS41LjFfeDY0LXNldHVwLmV4ZQpIdm50QUtIa1NQbjRzU3JOWGxiaW1WRC95anErYzdxTWZFeDVuVWlmSThETWM5WWhpUmQzNWhwbEtPK3d3QXJqYmRUVm5yM2xheEJVcDNhRmFGQUNCUT09Cg=="
+      "url": "https://envku.subly.my.id/downloads/Envku_1.5.2_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3MFB5UG1ReDUyY2JYR1Q0ZHRnU2wyV29LYkgzQ0tvVDArS1I1QlV6OFNJZFIwYlREQVkveCtEZ1VFNU9NbSs3TVVrc2JpWGw0MGtWVTNPNW5HQjNmYUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTE1NzQwCWZpbGU6RW52a3VfMS41LjJfeDY0LXNldHVwLmV4ZQpZeEdYaVhZT1ExM0ZTSW1qLzIxNW1NTitsVzZOU1g0TG55d1pZVVlMZlBzYjNlK25IeGpyNnFOSTVGZlZMR2J6VDRuVk9YNjBJSW5DTEF5N3RUOG5EQT09Cg=="
     }
   }
 }

@@ -5,6 +5,7 @@ fn normalize_service_name(service: &str) -> &str {
     match service {
         "Apache2.4" | "Apache24" | "apache24" | "Apache" | "apache" => "apache",
         "mysql-server" | "MySQL" | "mysql" => "mysql",
+        "pgsql-server" | "PostgreSQL" | "pgsql" | "postgres" => "pgsql",
         "redis-server" | "Redis" | "redis" => "redis",
         "mailpit" | "Mailpit" => "mailpit",
         _ => service,
@@ -243,6 +244,7 @@ pub async fn get_detailed_services_status() -> Result<Vec<ServiceStatus>, String
         let services_to_check = vec![
             ("Apache", "Apache2.4", 80),
             ("MySQL", "mysql-server", 3306),
+            ("PostgreSQL", "pgsql-server", 5432),
             ("Redis", "redis-server", 6379),
             ("Mailpit", "mailpit", 8025),
         ];
@@ -307,6 +309,7 @@ pub async fn get_detailed_services_status() -> Result<Vec<ServiceStatus>, String
                             let is_our_proc = match key {
                                 "Apache" => is_pid_in_systemd_service(pid, "apache") || proc_path_lower.contains("httpd") || proc_path_lower.contains("apache2") || proc_path_lower.contains("apache"),
                                 "MySQL" => is_pid_in_systemd_service(pid, "mysql") || proc_path_lower.contains("mysqld") || proc_path_lower.contains("mysql") || proc_path_lower.contains("mariadbd"),
+                                "PostgreSQL" => is_pid_in_systemd_service(pid, "pgsql") || proc_path_lower.contains("postgres"),
                                 "Redis" => is_pid_in_systemd_service(pid, "redis") || proc_path_lower.contains("redis"),
                                 _ => false,
                             };
@@ -358,6 +361,7 @@ pub fn control_service(service: String, action: String) -> Result<String, String
         let port = match norm {
             "apache" => Some(80),
             "mysql" => Some(3306),
+            "pgsql" => Some(5432),
             "redis" => Some(6379),
             "mailpit" => Some(8025),
             _ => None,
@@ -383,6 +387,7 @@ pub fn control_service(service: String, action: String) -> Result<String, String
         let port = match norm {
             "apache" => Some(80),
             "mysql" => Some(3306),
+            "pgsql" => Some(5432),
             "redis" => Some(6379),
             "mailpit" => Some(8025),
             _ => None,
@@ -398,6 +403,7 @@ pub fn control_service(service: String, action: String) -> Result<String, String
                     let running = match norm {
                         "apache" => is_service_running("Apache2.4"),
                         "mysql" => is_service_running("mysql-server"),
+                        "pgsql" => is_service_running("pgsql-server"),
                         "redis" => is_service_running("redis-server"),
                         _ => false,
                     };
@@ -436,6 +442,11 @@ pub fn control_service(service: String, action: String) -> Result<String, String
                                 "mysql" => {
                                     is_pid_in_systemd_service(curr_pid, "mysql") ||
                                     ((curr_proc_lower.contains("mysqld.exe") || curr_proc_lower.contains("mysqld")) &&
+                                    (curr_proc_lower.contains(&server_dir) || curr_proc_lower.contains("/opt/server") || (running && !has_path_separator)))
+                                },
+                                "pgsql" => {
+                                    is_pid_in_systemd_service(curr_pid, "pgsql") ||
+                                    ((curr_proc_lower.contains("postgres.exe") || curr_proc_lower.contains("postgres")) &&
                                     (curr_proc_lower.contains(&server_dir) || curr_proc_lower.contains("/opt/server") || (running && !has_path_separator)))
                                 },
                                 "redis" => {
@@ -577,6 +588,7 @@ pub async fn get_managed_ports() -> Result<Vec<ManagedPortItem>, String> {
             (80, "Apache HTTP Web Server".to_string()),
             (443, "Apache SSL / HTTPS".to_string()),
             (3306, "MySQL Database Server".to_string()),
+            (5432, "PostgreSQL Database Server".to_string()),
             (6379, "Redis Cache Server".to_string()),
             (8025, "Mailpit Web UI Sandbox".to_string()),
             (1025, "Mailpit SMTP Relay".to_string()),
@@ -617,6 +629,8 @@ pub async fn get_managed_ports() -> Result<Vec<ManagedPortItem>, String> {
                     } else if (port == 80 || port == 443) && (proc_lower.contains("httpd") || proc_lower.contains("apache2") || proc_lower.contains("apache")) && (is_service_running("Apache2.4") || is_service_running("apache2") || is_service_running("apache") || is_service_running("httpd")) {
                         is_envku = true;
                     } else if port == 3306 && (proc_lower.contains("mysqld") || proc_lower.contains("mysql") || proc_lower.contains("mariadbd")) && (is_service_running("mysql-server") || is_service_running("mysql")) {
+                        is_envku = true;
+                    } else if port == 5432 && proc_lower.contains("postgres") && (is_service_running("pgsql-server") || is_service_running("pgsql") || is_service_running("postgresql")) {
                         is_envku = true;
                     } else if port == 6379 && proc_lower.contains("redis") && (is_service_running("redis-server") || is_service_running("redis")) {
                         is_envku = true;
@@ -665,6 +679,8 @@ pub async fn scan_custom_port(port: u16) -> Result<ManagedPortItem, String> {
                 } else if (port == 80 || port == 443) && (proc_lower.contains("httpd") || proc_lower.contains("apache2") || proc_lower.contains("apache")) && (is_service_running("Apache2.4") || is_service_running("apache2") || is_service_running("apache") || is_service_running("httpd")) {
                     is_envku = true;
                 } else if port == 3306 && (proc_lower.contains("mysqld") || proc_lower.contains("mysql") || proc_lower.contains("mariadbd")) && (is_service_running("mysql-server") || is_service_running("mysql")) {
+                    is_envku = true;
+                } else if port == 5432 && proc_lower.contains("postgres") && (is_service_running("pgsql-server") || is_service_running("pgsql") || is_service_running("postgresql")) {
                     is_envku = true;
                 } else if port == 6379 && proc_lower.contains("redis") && (is_service_running("redis-server") || is_service_running("redis")) {
                     is_envku = true;

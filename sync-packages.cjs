@@ -53,6 +53,12 @@ const PACKAGES = [
     url: "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.39-winx64.zip"
   },
   {
+    name: "PostgreSQL 18 (Windows)",
+    destDir: path.join(PACKAGES_DIR, "win"),
+    fileName: "pgsql18.zip",
+    url: "https://get.enterprisedb.com/postgresql/postgresql-18.7-2-windows-x64-binaries.zip"
+  },
+  {
     name: "Redis Server (Windows)",
     destDir: path.join(PACKAGES_DIR, "win"),
     fileName: "redis.zip",

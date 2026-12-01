@@ -67,7 +67,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
 
     // 3. Aktifkan modul-modul esensial untuk phpMyAdmin dan Laravel
     let required_extensions = [
-        "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "zip"
+        "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "zip"
     ];
     for ext in required_extensions {
         let is_already_active = content.lines().any(|l| {
