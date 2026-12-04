@@ -83,7 +83,8 @@ export default function ProjectWizardTab({
   const [terminalStatus, setTerminalStatus] = useState<"running" | "success" | "error">("running");
   const [copiedLogs, setCopiedLogs] = useState<boolean>(false);
   const [optimizingDomain, setOptimizingDomain] = useState<string | null>(null);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const logsContainerRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef<boolean>(true);
 
   const handleOptimizeLaravel = async (vh: VirtualHostInfo) => {
     setOptimizingDomain(vh.domain);
@@ -99,9 +100,15 @@ export default function ProjectWizardTab({
     }
   };
 
+  const handleLogsScroll = () => {
+    const el = logsContainerRef.current;
+    if (!el) return;
+    shouldAutoScrollRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+  };
+
   useEffect(() => {
-    if (showTerminalModal) {
-      logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (showTerminalModal && shouldAutoScrollRef.current && logsContainerRef.current) {
+      logsContainerRef.current.scrollTop = logsContainerRef.current.scrollHeight;
     }
   }, [terminalLogs, showTerminalModal]);
 
@@ -159,6 +166,7 @@ export default function ProjectWizardTab({
       return;
     }
 
+    shouldAutoScrollRef.current = true;
     setTerminalLogs([`[ENVKU] Memulai inisialisasi pembuatan proyek Laravel...`]);
     setTerminalStatus("running");
     setShowTerminalModal(true);
@@ -645,7 +653,11 @@ export default function ProjectWizardTab({
           </div>
 
           {/* Log Output Console */}
-          <div className="bg-[#18181b] p-4 font-mono text-xs overflow-y-auto max-h-[360px] flex flex-col gap-1 text-[#f4f4f5] select-text">
+          <div
+            ref={logsContainerRef}
+            onScroll={handleLogsScroll}
+            className="bg-[#18181b] p-4 font-mono text-xs overflow-y-auto max-h-[360px] flex flex-col gap-1 text-[#f4f4f5] select-text"
+          >
             {terminalLogs.length === 0 ? (
               <div className="text-[#a1a1aa] italic">Menunggu proses Composer dimulai...</div>
             ) : (
@@ -668,7 +680,6 @@ export default function ProjectWizardTab({
                 );
               })
             )}
-            <div ref={logsEndRef} />
           </div>
 
           {/* Footer Bar */}

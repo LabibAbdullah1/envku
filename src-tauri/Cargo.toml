@@ -1,6 +1,6 @@
 [package]
 name = "Envku-Orchestrator"
-version = "1.5.2"
+version = "1.5.3"
 description = "A Envku App"
 authors = ["envku"]
 edition = "2021"
