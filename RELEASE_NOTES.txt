@@ -1,1 +1,0 @@
-Pembaruan v1.5.2: Penambahan PostgreSQL 18 sebagai database server
