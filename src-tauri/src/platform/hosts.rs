@@ -80,11 +80,10 @@ fn write_hosts(content: &str) -> Result<(), String> {
         fs::write(&temp_hosts, content)
             .map_err(|e| format!("Gagal menulis file hosts sementara: {}", e))?;
             
-        // Salin menggunakan pkexec
-        let output = Command::new("pkexec")
-            .args(&["cp", &temp_hosts.to_string_lossy(), HOSTS_PATH])
-            .output()
-            .map_err(|e| format!("Gagal menjalankan pkexec cp: {}", e))?;
+        // Salin menggunakan elevated session
+        let temp_str = temp_hosts.to_string_lossy().to_string();
+        let output = crate::execute_elevated_command(&["cp", &temp_str, HOSTS_PATH])
+            .map_err(|e| format!("Gagal menjalankan elevated cp: {}", e))?;
             
         // Bersihkan file sementara
         let _ = fs::remove_file(temp_hosts);

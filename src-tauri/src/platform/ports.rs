@@ -32,11 +32,9 @@ pub fn register_firewall_port(port: u16) -> Result<(), String> {
         if let Ok(out) = ufw_status {
             let status_str = String::from_utf8_lossy(&out.stdout);
             if status_str.contains("active") {
-                // Panggil pkexec untuk mengeksekusi ufw allow <port>
-                let output = Command::new("pkexec")
-                    .args(&["ufw", "allow", &port.to_string()])
-                    .output()
-                    .map_err(|e| format!("Gagal memanggil pkexec ufw: {}", e))?;
+                let port_str = port.to_string();
+                let output = crate::execute_elevated_command(&["ufw", "allow", &port_str])
+                    .map_err(|e| format!("Gagal memanggil elevated ufw: {}", e))?;
                     
                 if !output.status.success() {
                     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -73,9 +71,8 @@ pub fn unregister_firewall_port(port: u16) -> Result<(), String> {
         if let Ok(out) = ufw_status {
             let status_str = String::from_utf8_lossy(&out.stdout);
             if status_str.contains("active") {
-                let _ = Command::new("pkexec")
-                    .args(&["ufw", "delete", "allow", &port.to_string()])
-                    .output();
+                let port_str = port.to_string();
+                let _ = crate::execute_elevated_command(&["ufw", "delete", "allow", &port_str]);
             }
         }
         Ok(())

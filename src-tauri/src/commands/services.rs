@@ -761,10 +761,9 @@ pub fn terminate_port_pid(pid: u32) -> Result<String, String> {
             }
         }
 
-        let elevated = std::process::Command::new("pkexec")
-            .args(&["kill", "-9", &pid.to_string()])
-            .output()
-            .map_err(|e| format!("Gagal memicu pkexec: {}", e))?;
+        let pid_str = pid.to_string();
+        let elevated = crate::execute_elevated_command(&["kill", "-9", &pid_str])
+            .map_err(|e| format!("Gagal memicu elevated kill: {}", e))?;
 
         if elevated.status.success() {
             Ok(format!("Proses PID {} berhasil dihentikan via pkexec.", pid))

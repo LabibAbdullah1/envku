@@ -18,6 +18,205 @@ pub fn create_hidden_command(program: &str) -> Command {
     cmd
 }
 
+#[cfg(target_os = "linux")]
+mod linux_elevated {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Mutex, OnceLock};
+
+    struct ElevatedWorker {
+        child: Child,
+        stdin: ChildStdin,
+        stdout: BufReader<ChildStdout>,
+    }
+
+    static WORKER: OnceLock<Mutex<Option<ElevatedWorker>>> = OnceLock::new();
+    static CMD_SEQ: AtomicU64 = AtomicU64::new(1);
+
+    fn shell_escape(arg: &str) -> String {
+        format!("'{}'", arg.replace('\'', "'\\''"))
+    }
+
+    fn is_wsl() -> bool {
+        std::env::var("WSL_DISTRO_NAME").is_ok()
+            || std::fs::read_to_string("/proc/version")
+                .map(|v| v.to_lowercase().contains("microsoft"))
+                .unwrap_or(false)
+    }
+
+    fn spawn_worker() -> Result<ElevatedWorker, std::io::Error> {
+        let program = if is_wsl() {
+            if std::path::Path::new("/usr/bin/sudo").exists() {
+                "/usr/bin/sudo"
+            } else {
+                "sudo"
+            }
+        } else if std::path::Path::new("/usr/bin/pkexec").exists() {
+            "/usr/bin/pkexec"
+        } else {
+            "pkexec"
+        };
+
+        let mut child = Command::new(program)
+            .args(&["/bin/sh", "-s"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::Other, "No stdin on elevated worker"))?;
+        let stdout_pipe = child
+            .stdout
+            .take()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::Other, "No stdout on elevated worker"))?;
+        let mut stdout = BufReader::new(stdout_pipe);
+
+        // Verify authentication succeeded immediately via handshake
+        stdin.write_all(b"echo __ENVKU_WORKER_READY__\n")?;
+        stdin.flush()?;
+
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let n = stdout.read_line(&mut line)?;
+            if n == 0 {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "Autentikasi administrator dibatalkan atau gagal.",
+                ));
+            }
+            if line.trim() == "__ENVKU_WORKER_READY__" {
+                break;
+            }
+        }
+
+        Ok(ElevatedWorker {
+            child,
+            stdin,
+            stdout,
+        })
+    }
+
+    pub fn init_session() -> Result<(), std::io::Error> {
+        let lock = WORKER.get_or_init(|| Mutex::new(None));
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(ref mut w) = *guard {
+            if let Ok(None) = w.child.try_wait() {
+                return Ok(());
+            }
+            *guard = None;
+        }
+        let worker = spawn_worker()?;
+        *guard = Some(worker);
+        Ok(())
+    }
+
+    pub fn run_command(args: &[&str]) -> Result<Output, std::io::Error> {
+        if args.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Empty command",
+            ));
+        }
+
+        let lock = WORKER.get_or_init(|| Mutex::new(None));
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+
+        // Ensure worker is alive
+        let needs_spawn = match *guard {
+            Some(ref mut w) => !matches!(w.child.try_wait(), Ok(None)),
+            None => true,
+        };
+        if needs_spawn {
+            *guard = Some(spawn_worker()?);
+        }
+
+        let worker = guard.as_mut().unwrap();
+        let seq = CMD_SEQ.fetch_add(1, Ordering::SeqCst);
+        let marker_prefix = format!("__ENVKU_DONE_{}_", seq);
+
+        let escaped_cmd: String = args
+            .iter()
+            .map(|a| shell_escape(a))
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        let script = format!(
+            "{{ {}; }} 2>&1\nprintf '\\n{}%d__\\n' $?\n",
+            escaped_cmd, marker_prefix
+        );
+
+        if let Err(e) = worker.stdin.write_all(script.as_bytes()).and_then(|_| worker.stdin.flush()) {
+            *guard = None;
+            return Err(e);
+        }
+
+        let mut output_bytes = Vec::new();
+        let mut line = String::new();
+        let exit_code: i32;
+
+        loop {
+            line.clear();
+            match worker.stdout.read_line(&mut line) {
+                Ok(0) => {
+                    *guard = None;
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::BrokenPipe,
+                        "Elevated worker terminated unexpectedly",
+                    ));
+                }
+                Ok(_) => {
+                    let trimmed = line.trim();
+                    if let Some(rest) = trimmed.strip_prefix(&marker_prefix) {
+                        if let Some(code_str) = rest.strip_suffix("__") {
+                            exit_code = code_str.parse::<i32>().unwrap_or(1);
+                            break;
+                        }
+                    }
+                    output_bytes.extend_from_slice(line.as_bytes());
+                }
+                Err(e) => {
+                    *guard = None;
+                    return Err(e);
+                }
+            }
+        }
+
+        let stderr_bytes = if exit_code != 0 {
+            output_bytes.clone()
+        } else {
+            Vec::new()
+        };
+
+        Ok(Output {
+            status: std::process::ExitStatus::from_raw(exit_code << 8),
+            stdout: output_bytes,
+            stderr: stderr_bytes,
+        })
+    }
+}
+
+pub fn init_elevated_session() {
+    #[cfg(target_os = "linux")]
+    {
+        let is_root = std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
+            .unwrap_or(false);
+        if !is_root {
+            let _ = linux_elevated::init_session();
+        }
+    }
+}
+
 pub fn execute_elevated_command(args: &[&str]) -> Result<std::process::Output, std::io::Error> {
     #[cfg(target_os = "windows")]
     {
@@ -46,43 +245,8 @@ pub fn execute_elevated_command(args: &[&str]) -> Result<std::process::Output, s
             return cmd.output();
         }
 
-        // 2. Select preferred elevated execution tool
-        let is_wsl = std::env::var("WSL_DISTRO_NAME").is_ok() || 
-                     std::fs::read_to_string("/proc/version").map(|v| v.to_lowercase().contains("microsoft")).unwrap_or(false);
-
-        let program = if is_wsl {
-            if std::path::Path::new("/usr/bin/sudo").exists() { "/usr/bin/sudo" } else { "sudo" }
-        } else {
-            if std::path::Path::new("/usr/bin/pkexec").exists() { "/usr/bin/pkexec" } else { "pkexec" }
-        };
-
-        let mut cmd = Command::new(program);
-        cmd.args(args);
-        let output = cmd.output();
-
-        // 3. Fallback to other tool if the preferred one fails
-        match output {
-            Ok(ref out) if out.status.success() => Ok(output.unwrap()),
-            _ => {
-                let fallback = if program.contains("sudo") {
-                    if std::path::Path::new("/usr/bin/pkexec").exists() { "/usr/bin/pkexec" } else { "pkexec" }
-                } else {
-                    if std::path::Path::new("/usr/bin/sudo").exists() { "/usr/bin/sudo" } else { "sudo" }
-                };
-                let mut fallback_cmd = Command::new(fallback);
-                fallback_cmd.args(args);
-                let fallback_output = fallback_cmd.output();
-
-                match fallback_output {
-                    Ok(ref out) if out.status.success() => Ok(fallback_output.unwrap()),
-                    _ => {
-                        // Jika pkexec dan sudo gagal, kembalikan hasil pkexec pertama (output)
-                        // agar pengguna mendapatkan pesan error asli, bukan Permission Denied palsu.
-                        output
-                    }
-                }
-            }
-        }
+        // 2. Use persistent elevated root worker (prompts only once per app session)
+        linux_elevated::run_command(args)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]

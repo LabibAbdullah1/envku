@@ -10,6 +10,7 @@ pub fn check_and_init_environment() -> Result<String, String> {
 
     #[cfg(target_os = "linux")]
     {
+        crate::init_elevated_session();
         if !base_path.exists() {
             let user = std::env::var("USER").unwrap_or_default();
             if user.is_empty() {

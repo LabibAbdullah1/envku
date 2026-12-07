@@ -172,27 +172,50 @@ pub fn set_php_symlink(php_version_dir: &str) -> Result<(), String> {
         // Buat symlink baru
         std::os::unix::fs::symlink(&target_php_bin, &symlink_php_bin)
             .map_err(|e| format!("Gagal membuat symlink PHP: {}", e))?;
-            
-        // Buat juga symlink untuk Composer jika ada
-        let target_composer = server_dir.join("composer").join("composer.phar");
-        let symlink_composer = bin_dir.join("composer");
-        if target_composer.exists() {
-            if symlink_composer.exists() || symlink_composer.is_symlink() {
-                let _ = fs::remove_file(&symlink_composer);
-            }
-            // Kita bisa jalankan composer dengan menulis wrapper script di ~/server/bin/composer
-            let wrapper_content = format!(
-                "#!/bin/sh\nexec php \"{}\" \"$@\"\n",
-                target_composer.to_string_lossy()
-            );
-            fs::write(&symlink_composer, wrapper_content)
-                .map_err(|e| format!("Gagal menulis wrapper composer: {}", e))?;
-            
-            // Set execute permission
-            let _ = Command::new("chmod")
-                .args(&["+x", &symlink_composer.to_string_lossy()])
-                .status();
+
+        let ln_php = format!(
+            "ln -sf \"{}\" /usr/local/bin/php",
+            symlink_php_bin.to_string_lossy()
+        );
+        let _ = crate::execute_elevated_command(&["sh", "-c", &ln_php]);
+    }
+
+    // Buat juga wrapper & symlink global untuk Composer jika ada (meskipun PHP di-install belakangan)
+    let target_composer = server_dir.join("composer").join("composer.phar");
+    let symlink_composer = bin_dir.join("composer");
+    if target_composer.exists() {
+        let _ = Command::new("chmod")
+            .args(&["+x", &target_composer.to_string_lossy()])
+            .status();
+
+        if symlink_composer.exists() || symlink_composer.is_symlink() {
+            let _ = fs::remove_file(&symlink_composer);
         }
+
+        let php_exec = if symlink_php_bin.exists() {
+            symlink_php_bin.to_string_lossy().to_string()
+        } else {
+            "php".to_string()
+        };
+        let wrapper_content = format!(
+            "#!/bin/sh\nexec \"{}\" \"{}\" \"$@\"\n",
+            php_exec,
+            target_composer.to_string_lossy()
+        );
+        fs::write(&symlink_composer, wrapper_content)
+            .map_err(|e| format!("Gagal menulis wrapper composer: {}", e))?;
+
+        // Set execute permission
+        let _ = Command::new("chmod")
+            .args(&["+x", &symlink_composer.to_string_lossy()])
+            .status();
+
+        let ln_composer = format!(
+            "chmod +x \"{0}\" \"{1}\" && ln -sf \"{1}\" /usr/local/bin/composer",
+            target_composer.to_string_lossy(),
+            symlink_composer.to_string_lossy()
+        );
+        let _ = crate::execute_elevated_command(&["sh", "-c", &ln_composer]);
     }
     
     Ok(())

@@ -7,6 +7,26 @@ use crate::config::get_server_dir_path;
 /// 3. Memastikan ekstensi penting (mysqli, mbstring, openssl, curl, pdo_mysql, fileinfo, intl, zip) aktif.
 /// 4. Mengarahkan session.save_path ke folder temp internal Envku.
 pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &str) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = server_dir;
+        let php_version_dot = match version_id {
+            "php85" => "8.5",
+            "php84" => "8.4",
+            "php83" => "8.3",
+            _ => "8.2",
+        };
+        let required_extensions = [
+            "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "zip", "opcache"
+        ];
+        let mod_list = required_extensions.join(" ");
+        let cmd_str = format!("phpenmod -v {} {} || true", php_version_dot, mod_list);
+        let _ = crate::execute_elevated_command(&["sh", "-c", &cmd_str]);
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
     let php_dir = server_dir.join(version_id);
     if !php_dir.exists() {
         return Ok(());
@@ -181,6 +201,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
 
     let _ = fs::write(&php_ini_path, content);
     Ok(())
+    }
 }
 
 #[tauri::command]

@@ -862,6 +862,58 @@ fn run_pkexec_command(args: &[&str]) -> Result<(), String> {
     }
 }
 
+#[cfg(target_os = "linux")]
+async fn run_elevated_with_progress(
+    app: &AppHandle,
+    component_id: &str,
+    start_pct: u32,
+    end_pct: u32,
+    args: Vec<String>,
+) -> Result<(), String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let done = Arc::new(AtomicBool::new(false));
+    let done_clone = done.clone();
+    let app_clone = app.clone();
+    let comp_clone = component_id.to_string();
+
+    emit_progress(app, component_id, start_pct);
+
+    let ticker = tokio::spawn(async move {
+        let mut current = start_pct;
+        let max_tick = end_pct.saturating_sub(2).max(start_pct);
+        while !done_clone.load(Ordering::Relaxed) {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            if done_clone.load(Ordering::Relaxed) {
+                break;
+            }
+            if current < max_tick {
+                current += 2;
+                if current > max_tick {
+                    current = max_tick;
+                }
+                emit_progress(&app_clone, &comp_clone, current);
+            }
+        }
+    });
+
+    let cmd_res = tokio::task::spawn_blocking(move || {
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        run_pkexec_command(&arg_refs)
+    })
+    .await
+    .map_err(|e| format!("Gagal menjalankan task instalasi Linux: {}", e))?;
+
+    done.store(true, Ordering::Relaxed);
+    let _ = ticker.await;
+
+    if cmd_res.is_ok() {
+        emit_progress(app, component_id, end_pct);
+    }
+    cmd_res
+}
+
 
 
 #[cfg(target_os = "linux")]
@@ -944,7 +996,9 @@ async fn setup_php_repository() -> Result<(), String> {
         }
 
         let mut cmd_str = format!(
-            "rm -f /etc/apt/sources.list.d/ondrej-*.list /etc/apt/sources.list.d/ondrej-*.sources && \
+            "export DEBIAN_FRONTEND=noninteractive; \
+             rm -f /etc/apt/sources.list.d/ondrej-*.list /etc/apt/sources.list.d/ondrej-*.sources && \
+             apt-get update || true; \
              apt-get install -y software-properties-common && \
              add-apt-repository -y ppa:ondrej/php"
         );
@@ -969,25 +1023,25 @@ async fn download_and_extract_linux(app: AppHandle, component_id: String) -> Res
 
     match component_id.as_str() {
         "apache" => {
-            emit_progress(&app, &component_id, 10);
-            let cmd_str = "apt-get update || true; apt-get install -o Dpkg::Options::=\"--force-confmiss\" --reinstall -y apache2 apache2-bin && a2enmod ssl && a2enmod proxy && a2enmod proxy_http && a2enmod rewrite && a2enmod headers";
-            run_pkexec_command(&["sh", "-c", cmd_str])?;
-            emit_progress(&app, &component_id, 80);
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -o Dpkg::Options::=\"--force-confmiss\" --reinstall -y apache2 apache2-bin && a2enmod ssl && a2enmod proxy && a2enmod proxy_http && a2enmod rewrite && a2enmod headers";
+            run_elevated_with_progress(&app, &component_id, 10, 80, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
 
             // Create default apache2.conf for Envku if it doesn't exist
             let conf_path = config_dir.join("apache2.conf");
+            let server_dir_str = server_dir.to_string_lossy().to_string();
             if !conf_path.exists() {
-                let default_conf = r#"ServerRoot "/etc/apache2"
-DefaultRuntimeDir ${APACHE_RUN_DIR}
-PidFile ${APACHE_PID_FILE}
+                let default_conf = format!(r#"ServerRoot "/etc/apache2"
+ServerName localhost
+DefaultRuntimeDir ${{APACHE_RUN_DIR}}
+PidFile ${{APACHE_PID_FILE}}
 Timeout 300
 KeepAlive On
 MaxKeepAliveRequests 100
 KeepAliveTimeout 5
-User ${APACHE_RUN_USER}
-Group ${APACHE_RUN_GROUP}
+User ${{APACHE_RUN_USER}}
+Group ${{APACHE_RUN_GROUP}}
 HostnameLookups Off
-ErrorLog ${APACHE_LOG_DIR}/error.log
+ErrorLog ${{APACHE_LOG_DIR}}/error.log
 LogLevel warn
 
 IncludeOptional mods-enabled/*.load
@@ -1001,18 +1055,28 @@ Include ports.conf
     Require all denied
 </Directory>
 
-<Directory /opt/server/www/>
+<Directory {0}/www/>
+    Options Indexes FollowSymLinks
     AllowOverride All
     Require all granted
 </Directory>
 
-DocumentRoot "/opt/server/www"
+DocumentRoot "{0}/www"
+DirectoryIndex index.php index.html
 AccessFileName .htaccess
 TypesConfig /etc/mime.types
 
+# phpMyAdmin Global Alias
+Alias /phpmyadmin "{0}/www/phpmyadmin"
+<Directory "{0}/www/phpmyadmin">
+    Options Indexes FollowSymLinks
+    AllowOverride All
+    Require all granted
+</Directory>
+
 # Include Envku virtual hosts
-IncludeOptional /opt/server/Apache24/conf/extra/httpd-vhosts.conf
-"#;
+IncludeOptional {0}/Apache24/conf/extra/httpd-vhosts.conf
+"#, server_dir_str);
                 fs::write(&conf_path, default_conf).map_err(|e| format!("Gagal menulis apache2.conf: {}", e))?;
             }
 
@@ -1035,31 +1099,28 @@ IncludeOptional /opt/server/Apache24/conf/extra/httpd-vhosts.conf
             };
             emit_progress(&app, &component_id, 10);
             setup_php_repository().await?;
-            emit_progress(&app, &component_id, 40);
+            emit_progress(&app, &component_id, 35);
 
             let pkgs = vec![
                 format!("php{}", php_version_dot),
                 format!("php{}-cli", php_version_dot),
                 format!("php{}-common", php_version_dot),
                 format!("php{}-mysql", php_version_dot),
+                format!("php{}-pgsql", php_version_dot),
                 format!("php{}-curl", php_version_dot),
                 format!("php{}-gd", php_version_dot),
+                format!("php{}-intl", php_version_dot),
                 format!("php{}-mbstring", php_version_dot),
                 format!("php{}-xml", php_version_dot),
                 format!("php{}-zip", php_version_dot),
                 format!("libapache2-mod-php{}", php_version_dot),
             ];
-            let mut install_args = vec!["apt-get", "install", "-y"];
-            for pkg in &pkgs {
-                install_args.push(pkg);
-            }
-            run_pkexec_command(&install_args)?;
-
-            // Pastikan modul PHP di-enable di Apache
-            let enable_mod_cmd = format!("a2enmod php{} || true", php_version_dot);
-     run_pkexec_command(&["sh", "-c", &enable_mod_cmd]);
-
-            emit_progress(&app, &component_id, 80);
+            let apt_cmd = format!(
+                "export DEBIAN_FRONTEND=noninteractive; apt-get install -y {} && a2enmod php{} || true",
+                pkgs.join(" "),
+                php_version_dot
+            );
+            run_elevated_with_progress(&app, &component_id, 35, 85, vec!["sh".to_string(), "-c".to_string(), apt_cmd]).await?;
 
             let dest_php_dir = server_dir.join(&component_id).join("bin");
             fs::create_dir_all(&dest_php_dir).map_err(|e| format!("Gagal membuat folder PHP bin: {}", e))?;
@@ -1086,20 +1147,8 @@ IncludeOptional /opt/server/Apache24/conf/extra/httpd-vhosts.conf
             Ok(format!("PHP {} berhasil diinstal dan dikonfigurasi di Linux.", php_version_dot))
         }
         "mysql" => {
-            emit_progress(&app, &component_id, 10);
-            run_pkexec_command(&["sh", "-c", "apt-get update || true; apt-get install -y mysql-server"])?;
-
-            // Konfigurasi otomatis: ubah otentikasi root agar bisa login tanpa password via phpMyAdmin
-     run_pkexec_command(&["systemctl", "start", "mysql"]);
-     run_pkexec_command(&[
-                "mysql",
-                "-u",
-                "root",
-                "-e",
-                "ALTER USER 'root'@'localhost' IDENTIFIED BY ''; FLUSH PRIVILEGES;",
-            ]);
-
-            emit_progress(&app, &component_id, 80);
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y mysql-server && systemctl start mysql || true; mysql -u root -e \"ALTER USER 'root'@'localhost' IDENTIFIED BY ''; FLUSH PRIVILEGES;\" || true";
+            run_elevated_with_progress(&app, &component_id, 10, 80, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
 
             let conf_path = config_dir.join("my.cnf");
             if !conf_path.exists() {
@@ -1139,16 +1188,8 @@ mysqlx-bind-address=127.0.0.1
             Ok("MySQL Server berhasil diinstal di Linux.".to_string())
         }
         "pgsql" => {
-            emit_progress(&app, &component_id, 10);
-            run_pkexec_command(&["sh", "-c", "apt-get update || true; apt-get install -y postgresql postgresql-contrib"])?;
-            emit_progress(&app, &component_id, 75);
-
-            // Configure local trust authentication for development convenience
-            let _ = run_pkexec_command(&[
-                "sh",
-                "-c",
-                "for f in /etc/postgresql/*/main/pg_hba.conf; do [ -f \"$f\" ] && sed -i 's/peer$/trust/g; s/scram-sha-256$/trust/g; s/md5$/trust/g' \"$f\"; done",
-            ]);
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y postgresql postgresql-contrib && for f in /etc/postgresql/*/main/pg_hba.conf; do [ -f \"$f\" ] && sed -i 's/peer$/trust/g; s/scram-sha-256$/trust/g; s/md5$/trust/g' \"$f\"; done";
+            run_elevated_with_progress(&app, &component_id, 10, 85, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
 
             let dest_bin_dir = server_dir.join("pgsql").join("bin");
             fs::create_dir_all(&dest_bin_dir).unwrap_or(());
@@ -1162,9 +1203,8 @@ mysqlx-bind-address=127.0.0.1
             Ok("PostgreSQL Server berhasil diinstal di Linux.".to_string())
         }
         "redis" => {
-            emit_progress(&app, &component_id, 10);
-            run_pkexec_command(&["sh", "-c", "apt-get update || true; apt-get install -y redis-server"])?;
-            emit_progress(&app, &component_id, 80);
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y redis-server";
+            run_elevated_with_progress(&app, &component_id, 10, 80, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
 
             let conf_path = config_dir.join("redis.conf");
             if !conf_path.exists() {
@@ -1257,15 +1297,34 @@ dir /var/lib/redis
      fs::remove_file(&temp_zip);
 
             let entries = fs::read_dir(&www_dir).map_err(|e| format!("Gagal membaca www dir: {}", e))?;
+            let mut pma_found = false;
             for entry in entries {
                 if let Ok(entry) = entry {
                     let name = entry.file_name().to_string_lossy().into_owned();
                     if name.starts_with("phpMyAdmin-") && entry.path().is_dir() {
                         let dest = www_dir.join("phpmyadmin");
                         if dest.exists() {
-                     fs::remove_dir_all(&dest);
+                            if fs::remove_dir_all(&dest).is_err() {
+                                let rm_cmd = format!("rm -rf \"{}\"", dest.to_string_lossy());
+                                let _ = crate::execute_elevated_command(&["sh", "-c", &rm_cmd]);
+                            }
                         }
-                 fs::rename(entry.path(), &dest);
+                        if let Err(e) = fs::rename(entry.path(), &dest) {
+                            let mv_cmd = format!(
+                                "rm -rf \"{1}\" && mv \"{0}\" \"{1}\"",
+                                entry.path().to_string_lossy(),
+                                dest.to_string_lossy()
+                            );
+                            let out = crate::execute_elevated_command(&["sh", "-c", &mv_cmd])
+                                .map_err(|err| format!("Gagal memindahkan folder phpMyAdmin: {} ({})", e, err))?;
+                            if !out.status.success() {
+                                return Err(format!("Gagal memindahkan folder phpMyAdmin ke {}: {}", dest.display(), e));
+                            }
+                        }
+
+                        // Pastikan folder tmp Twig writable untuk www-data
+                        let tmp_dir = dest.join("tmp");
+                        let _ = fs::create_dir_all(&tmp_dir);
 
                         let config_path = dest.join("config.inc.php");
                         let pma_config = r#"<?php
@@ -1282,6 +1341,7 @@ $cfg['Servers'][$i]['compress'] = false;
 $cfg['Servers'][$i]['AllowNoPassword'] = true;
 $cfg['UploadDir'] = '';
 $cfg['SaveDir'] = '';
+$cfg['TempDir'] = __DIR__ . '/tmp';
 $cfg['Servers'][$i]['pmadb'] = 'phpmyadmin';
 $cfg['Servers'][$i]['bookmarktable'] = 'pma__bookmark';
 $cfg['Servers'][$i]['relation'] = 'pma__relation';
@@ -1302,31 +1362,46 @@ $cfg['Servers'][$i]['central_columns'] = 'pma__central_columns';
 $cfg['Servers'][$i]['designer_settings'] = 'pma__designer_settings';
 $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
 "#;
-                 fs::write(&config_path, pma_config);
+                        if fs::write(&config_path, pma_config).is_err() {
+                            let temp_cfg = server_dir.join("temp").join("pma_config.inc.php");
+                            let _ = fs::write(&temp_cfg, pma_config);
+                            let cp_cmd = format!("cp -f \"{}\" \"{}\"", temp_cfg.to_string_lossy(), config_path.to_string_lossy());
+                            let _ = crate::execute_elevated_command(&["sh", "-c", &cp_cmd]);
+                            let _ = fs::remove_file(&temp_cfg);
+                        }
+                        pma_found = true;
                         break;
                     }
                 }
             }
 
+            if !pma_found && !www_dir.join("phpmyadmin").exists() {
+                return Err("Folder hasil ekstraksi phpMyAdmin tidak ditemukan.".to_string());
+            }
+
             #[cfg(target_os = "linux")]
             {
                 let pma_path = server_dir.join("www").join("phpmyadmin");
+                let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
                 let chmod_cmd = format!(
-                    "chmod 755 {1} && find {0} -type d -exec chmod 755 {{}} + && find {0} -type f -exec chmod 644 {{}} +",
+                    "chmod 755 \"{1}\" && chown -R {2} \"{0}\" && find \"{0}\" -type d -exec chmod 755 {{}} + && find \"{0}\" -type f -exec chmod 644 {{}} + && mkdir -p \"{0}/tmp\" && chmod 777 \"{0}/tmp\"",
                     pma_path.to_string_lossy(),
-                    server_dir.join("www").to_string_lossy()
+                    server_dir.join("www").to_string_lossy(),
+                    user
                 );
-         crate::execute_elevated_command(&["sh", "-c", &chmod_cmd]);
+                let _ = crate::execute_elevated_command(&["sh", "-c", &chmod_cmd]);
             }
 
             let pma_path = server_dir.join("www").join("phpmyadmin");
-     crate::commands::projects::add_project(
-                "phpmyadmin.test".to_string(),
-                pma_path.to_string_lossy().to_string(),
-                false,
-                None,
-                false,
-            );
+            if server_dir.join("Apache24").exists() && server_dir.join("config").join("apache2.conf").exists() {
+                let _ = crate::commands::projects::add_project(
+                    "phpmyadmin.test".to_string(),
+                    pma_path.to_string_lossy().to_string(),
+                    false,
+                    None,
+                    false,
+                );
+            }
 
             emit_progress(&app, &component_id, 100);
             Ok("phpMyAdmin berhasil diinstal di Linux.".to_string())
@@ -1341,11 +1416,34 @@ $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
             download_file_direct(&app, &component_id, urls.primary, urls.fallback, &temp_composer).await?;
             emit_progress(&app, &component_id, 80);
 
-     crate::platform::env_path::register_system_paths();
-     crate::platform::env_path::set_php_symlink("php83");
+            // Set chmod +x pada composer.phar
+            #[cfg(target_os = "linux")]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(meta) = fs::metadata(&temp_composer) {
+                    let mut perms = meta.permissions();
+                    perms.set_mode(0o755);
+                    let _ = fs::set_permissions(&temp_composer, perms);
+                }
+            }
+
+            // Deteksi versi PHP yang terinstall secara dinamis (bukan hardcode php83)
+            let active_php = crate::commands::php::get_active_php_version().unwrap_or_default();
+            let target_php = if !active_php.is_empty() && active_php != "unknown" && server_dir.join(&active_php).join("bin").join("php").exists() {
+                active_php
+            } else {
+                ["php85", "php84", "php83", "php82"]
+                    .iter()
+                    .find(|v| server_dir.join(v).join("bin").join("php").exists())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "php84".to_string())
+            };
+
+            let _ = crate::platform::env_path::register_system_paths();
+            let _ = crate::platform::env_path::set_php_symlink(&target_php);
 
             emit_progress(&app, &component_id, 100);
-            Ok("Composer berhasil diinstal di Linux.".to_string())
+            Ok("Composer berhasil diinstal & disymlink di Linux.".to_string())
         }
         _ => Err(format!("ID komponen tidak dikenal: {}", component_id)),
     }
