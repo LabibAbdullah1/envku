@@ -842,7 +842,32 @@ fn emit_progress(app: &AppHandle, component_id: &str, percentage: u32) {
 
 #[cfg(target_os = "linux")]
 async fn download_file_direct(app: &AppHandle, component_id: &str, primary_url: &str, fallback_url: &str, dest_path: &Path) -> Result<(), String> {
-    download_file_with_resume(app, component_id, primary_url, fallback_url, dest_path, Some((10, 60))).await
+    let is_zip = dest_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("zip"))
+        .unwrap_or(false);
+    let part_path = PathBuf::from(format!("{}.part", dest_path.to_string_lossy()));
+
+    if dest_path.exists() && !is_archive_complete_and_valid(dest_path, is_zip) {
+        let _ = fs::remove_file(dest_path);
+        let _ = fs::remove_file(&part_path);
+    }
+
+    download_file_with_resume(app, component_id, primary_url, fallback_url, dest_path, Some((10, 60))).await?;
+
+    if is_zip && !is_archive_complete_and_valid(dest_path, true) {
+        let _ = fs::remove_file(dest_path);
+        let _ = fs::remove_file(&part_path);
+        download_file_with_resume(app, component_id, fallback_url, fallback_url, dest_path, Some((10, 60))).await?;
+        if !is_archive_complete_and_valid(dest_path, true) {
+            let _ = fs::remove_file(dest_path);
+            let _ = fs::remove_file(&part_path);
+            return Err("File ZIP unduhan rusak atau tidak lengkap (EOCD tidak ditemukan). Silakan coba unduh ulang.".to_string());
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -1293,8 +1318,12 @@ dir /var/lib/redis
             download_file_direct(&app, &component_id, urls.primary, urls.fallback, &temp_zip).await?;
             emit_progress(&app, &component_id, 60);
 
-            extract_zip(&temp_zip, &www_dir)?;
-     fs::remove_file(&temp_zip);
+            if let Err(e) = extract_zip(&temp_zip, &www_dir) {
+                let _ = fs::remove_file(&temp_zip);
+                let _ = fs::remove_file(PathBuf::from(format!("{}.part", temp_zip.to_string_lossy())));
+                return Err(e);
+            }
+            let _ = fs::remove_file(&temp_zip);
 
             let entries = fs::read_dir(&www_dir).map_err(|e| format!("Gagal membaca www dir: {}", e))?;
             let mut pma_found = false;
