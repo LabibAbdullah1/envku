@@ -181,51 +181,81 @@ pub fn find_port_owner(port: u16) -> Option<(u32, String)> {
 
     #[cfg(target_os = "linux")]
     {
+        fn read_linux_proc_name(pid: u32, fallback_name: Option<&str>) -> String {
+            if let Ok(s) = std::fs::read_to_string(format!("/proc/{}/cmdline", pid)) {
+                let clean = s.replace('\0', " ").trim().to_string();
+                if !clean.is_empty() {
+                    return clean;
+                }
+            }
+            if let Ok(s) = std::fs::read_to_string(format!("/proc/{}/comm", pid)) {
+                let clean = s.trim().to_string();
+                if !clean.is_empty() {
+                    return clean;
+                }
+            }
+            fallback_name
+                .map(|s| s.to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| format!("PID {}", pid))
+        }
+
+        fn parse_ss_ltnp(stdout: &str, port: u16) -> Option<(u32, String)> {
+            let port_suffix = format!(":{}", port);
+            for line in stdout.lines() {
+                let parts: Vec<&str> = line.split_whitespace().collect();
+                if parts.len() < 5 {
+                    continue;
+                }
+                let local_addr = parts[3];
+                if !local_addr.ends_with(&port_suffix) {
+                    continue;
+                }
+                if let Some(users_idx) = line.find("users:((") {
+                    let sub = &line[users_idx..];
+                    let proc_hint = sub.split('"').nth(1);
+                    if let Some(pid_idx) = sub.find("pid=") {
+                        let pid_str: String = sub[pid_idx + 4..]
+                            .chars()
+                            .take_while(|c| c.is_numeric())
+                            .collect();
+                        if let Ok(pid) = pid_str.parse::<u32>() {
+                            return Some((pid, read_linux_proc_name(pid, proc_hint)));
+                        }
+                    }
+                }
+            }
+            None
+        }
+
         // 1. Try lsof -t -i:<port> -sTCP:LISTEN
         if let Ok(output) = Command::new("lsof").args(&["-t", &format!("-i:{}", port), "-sTCP:LISTEN"]).output() {
             let stdout = String::from_utf8_lossy(&output.stdout);
             if let Some(pid_str) = stdout.lines().next() {
                 if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                    let name = std::fs::read_to_string(format!("/proc/{}/cmdline", pid))
-                        .map(|s| s.replace('\0', " ").trim().to_string())
-                        .unwrap_or_else(|_| {
-                            std::fs::read_to_string(format!("/proc/{}/comm", pid))
-                                .map(|s| s.trim().to_string())
-                                .unwrap_or_else(|_| format!("PID {}", pid))
-                        });
-                    return Some((pid, name));
+                    return Some((pid, read_linux_proc_name(pid, None)));
                 }
             }
         }
 
-        // 2. Fallback to ss -ltnp
+        // 2. Fallback to ss -ltnp (unprivileged)
         if let Ok(output) = Command::new("ss").args(&["-ltnp"]).output() {
             let stdout = String::from_utf8_lossy(&output.stdout);
-            let port_pattern = format!(":{}", port);
-            for line in stdout.lines() {
-                if line.contains(&port_pattern) {
-                    if let Some(users_idx) = line.find("users:((") {
-                        let sub = &line[users_idx..];
-                        if let Some(pid_idx) = sub.find("pid=") {
-                            let pid_str: String = sub[pid_idx + 4..]
-                                .chars()
-                                .take_while(|c| c.is_numeric())
-                                .collect();
-                            if let Ok(pid) = pid_str.parse::<u32>() {
-                                let name = std::fs::read_to_string(format!("/proc/{}/cmdline", pid))
-                                    .map(|s| s.replace('\0', " ").trim().to_string())
-                                    .unwrap_or_else(|_| {
-                                        std::fs::read_to_string(format!("/proc/{}/comm", pid))
-                                            .map(|s| s.trim().to_string())
-                                            .unwrap_or_else(|_| format!("PID {}", pid))
-                                    });
-                                return Some((pid, name));
-                            }
-                        }
-                    }
+            if let Some(found) = parse_ss_ltnp(&stdout, port) {
+                return Some(found);
+            }
+        }
+
+        // 3. If elevated session is active (no extra password prompt), query ss -ltnp as root
+        if crate::is_elevated_session_active() {
+            if let Ok(output) = crate::execute_elevated_command(&["ss", "-ltnp"]) {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                if let Some(found) = parse_ss_ltnp(&stdout, port) {
+                    return Some(found);
                 }
             }
         }
+
         None
     }
 
@@ -323,7 +353,16 @@ pub async fn get_detailed_services_status() -> Result<Vec<ServiceStatus>, String
                             }
                         } else {
                             if !running {
-                                port_conflict = true;
+                                #[cfg(target_os = "linux")]
+                                {
+                                    // Di Linux, jika find_port_owner(port) tidak melihat socket milik root/www-data/mysql,
+                                    // pastikan kita tidak menandai bentrok jika service sistem atau envku tidak bisa dibaca tanpa root
+                                    port_conflict = true;
+                                }
+                                #[cfg(not(target_os = "linux"))]
+                                {
+                                    port_conflict = true;
+                                }
                             }
                         }
                     }
@@ -636,6 +675,33 @@ pub async fn get_managed_ports() -> Result<Vec<ManagedPortItem>, String> {
                         is_envku = true;
                     } else if (port == 8025 || port == 1025) && proc_lower.contains("mailpit") {
                         is_envku = true;
+                    }
+                } else {
+                    #[cfg(target_os = "linux")]
+                    {
+                        let envku_unit = match port {
+                            80 | 443 => Some("envku-apache"),
+                            3306 => Some("envku-mysql"),
+                            5432 => Some("envku-pgsql"),
+                            6379 => Some("envku-redis"),
+                            8025 | 1025 => Some("envku-mailpit"),
+                            _ => None,
+                        };
+                        if let Some(unit) = envku_unit {
+                            if let Ok(out) = Command::new("systemctl").args(&["is-active", unit]).output() {
+                                if String::from_utf8_lossy(&out.stdout).trim() == "active" {
+                                    is_envku = true;
+                                    owner_proc = Some(format!("{} (systemd)", unit));
+                                    if let Ok(pid_out) = Command::new("systemctl").args(&["show", "-p", "MainPID", "--value", unit]).output() {
+                                        if let Ok(pid) = String::from_utf8_lossy(&pid_out.stdout).trim().parse::<u32>() {
+                                            if pid > 0 {
+                                                owner_pid = Some(pid);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

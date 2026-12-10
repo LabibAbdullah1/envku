@@ -104,6 +104,17 @@ mod linux_elevated {
         })
     }
 
+    pub fn is_active() -> bool {
+        if let Some(lock) = WORKER.get() {
+            if let Ok(mut guard) = lock.lock() {
+                if let Some(ref mut w) = *guard {
+                    return matches!(w.child.try_wait(), Ok(None));
+                }
+            }
+        }
+        false
+    }
+
     pub fn init_session() -> Result<(), std::io::Error> {
         let lock = WORKER.get_or_init(|| Mutex::new(None));
         let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -200,6 +211,22 @@ mod linux_elevated {
             stdout: output_bytes,
             stderr: stderr_bytes,
         })
+    }
+}
+
+pub fn is_elevated_session_active() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let is_root = std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
+            .unwrap_or(false);
+        is_root || linux_elevated::is_active()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
     }
 }
 
