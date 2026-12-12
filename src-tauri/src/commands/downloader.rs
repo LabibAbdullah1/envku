@@ -1172,7 +1172,7 @@ IncludeOptional {0}/Apache24/conf/extra/httpd-vhosts.conf
             Ok(format!("PHP {} berhasil diinstal dan dikonfigurasi di Linux.", php_version_dot))
         }
         "mysql" => {
-            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y mysql-server && systemctl start mysql || true; mysql -u root -e \"ALTER USER 'root'@'localhost' IDENTIFIED BY ''; FLUSH PRIVILEGES;\" || true";
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y mysql-server && systemctl start mysql || true; mysql -u root -e \"ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY ''; CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED WITH mysql_native_password BY ''; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;\" || mysql -u root -e \"ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY ''; CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY ''; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;\" || true";
             run_elevated_with_progress(&app, &component_id, 10, 80, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
 
             let conf_path = config_dir.join("my.cnf");

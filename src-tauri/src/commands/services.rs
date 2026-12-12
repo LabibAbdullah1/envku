@@ -524,6 +524,17 @@ pub fn control_service(service: String, action: String) -> Result<String, String
     if norm == "mysql" && action == "start" {
         std::thread::sleep(std::time::Duration::from_millis(1500));
 
+        #[cfg(target_os = "linux")]
+        {
+            let fix_auth_sql = "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY ''; CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED WITH mysql_native_password BY ''; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;";
+            let fix_auth_fallback = "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY ''; CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY ''; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;";
+            let auth_cmd = format!(
+                "mysql -u root -e \"{}\" || mysql -u root -e \"{}\" || true",
+                fix_auth_sql, fix_auth_fallback
+            );
+            let _ = crate::execute_elevated_command(&["sh", "-c", &auth_cmd]);
+        }
+
         let sql_path = get_server_dir_path().join("www").join("phpmyadmin").join("sql").join("create_tables.sql");
         if sql_path.exists() {
             let mysql_exe = if cfg!(target_os = "windows") {
