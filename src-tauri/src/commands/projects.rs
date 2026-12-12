@@ -361,17 +361,72 @@ pub async fn optimize_laravel_project(document_root: String) -> Result<String, S
     Ok("Autoload classmap (-o) & cache Laravel berhasil dioptimalkan!".to_string())
 }
 
+#[cfg(target_os = "linux")]
+fn ensure_linux_web_permissions(document_root: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let doc_path = std::path::Path::new(document_root);
+    if !doc_path.exists() {
+        return;
+    }
+
+    // 1. Berikan izin traverse (o+x / 0o001) pada seluruh folder induk (misal /home/<user>/Projects)
+    //    agar Apache (www-data) dapat mengakses subfolder proyek tanpa membuka akses list direktori home.
+    for ancestor in doc_path.ancestors() {
+        let s = ancestor.to_string_lossy();
+        if s == "/" || s == "/home" || s.is_empty() {
+            break;
+        }
+        if let Ok(meta) = fs::metadata(ancestor) {
+            let mut perms = meta.permissions();
+            let mode = perms.mode();
+            if mode & 0o001 == 0 {
+                perms.set_mode(mode | 0o001);
+                if fs::set_permissions(ancestor, perms).is_err() {
+                    let cmd = format!("chmod o+x \"{}\"", s);
+                    let _ = crate::execute_elevated_command(&["sh", "-c", &cmd]);
+                }
+            }
+        }
+    }
+
+    // 2. Pastikan document_root dan folder proyek dapat dibaca oleh www-data (a+rX)
+    let project_root = if doc_path.ends_with("public") {
+        doc_path.parent().unwrap_or(doc_path)
+    } else {
+        doc_path
+    };
+
+    let mut perm_cmd = format!(
+        "chmod -R a+rX \"{}\" \"{}\"",
+        doc_path.to_string_lossy(),
+        project_root.to_string_lossy()
+    );
+
+    // 3. Jika proyek Laravel, pastikan storage & bootstrap/cache writable oleh www-data
+    if project_root.join("artisan").exists() {
+        let storage_dir = project_root.join("storage");
+        let cache_dir = project_root.join("bootstrap").join("cache");
+        if storage_dir.exists() {
+            perm_cmd.push_str(&format!(" && chmod -R 777 \"{}\"", storage_dir.to_string_lossy()));
+        }
+        if cache_dir.exists() {
+            perm_cmd.push_str(&format!(" && chmod -R 777 \"{}\"", cache_dir.to_string_lossy()));
+        }
+    }
+
+    if std::process::Command::new("sh").args(&["-c", &perm_cmd]).status().map(|s| !s.success()).unwrap_or(true) {
+        let _ = crate::execute_elevated_command(&["sh", "-c", &perm_cmd]);
+    }
+}
+
 #[tauri::command]
 pub fn add_project(domain: String, document_root: String, is_node: bool, node_port: Option<u16>, enable_ssl: bool) -> Result<String, String> {
     let server_dir = get_server_dir_path();
     
     #[cfg(target_os = "linux")]
     {
-        use std::os::unix::fs::PermissionsExt;
-        if let Ok(metadata) = fs::metadata(&document_root) {
-            let mut perms = metadata.permissions();
-            perms.set_mode(0o755);
-            let _ = fs::set_permissions(&document_root, perms);
+        if !is_node && !document_root.trim().is_empty() {
+            ensure_linux_web_permissions(&document_root);
         }
     }
 
