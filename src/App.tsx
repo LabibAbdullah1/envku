@@ -607,7 +607,7 @@ export default function App() {
       <main className="flex-1 bg-transparent p-8 overflow-y-auto flex flex-col justify-between relative z-10">
         
         {/* Content View Container */}
-        <div className="flex-1 max-w-3xl w-full mx-auto space-y-8">
+        <div className="flex-1 max-w-6xl w-full mx-auto space-y-8">
 
           {activeTab === "dashboard" && (
             <DashboardTab
@@ -715,7 +715,7 @@ export default function App() {
         </div>
 
         {/* Global Footer */}
-        <footer className="max-w-3xl w-full mx-auto border-t-2 border-[#09090b] pt-5 text-xs text-[#52525b] font-mono flex justify-between relative z-10 font-bold">
+        <footer className="max-w-6xl w-full mx-auto border-t-2 border-[#09090b] pt-5 text-xs text-[#52525b] font-mono flex justify-between relative z-10 font-bold">
           <span>Envku Orchestrator</span>
           <span>v{packageJson.version}</span>
         </footer>

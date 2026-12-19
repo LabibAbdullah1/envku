@@ -610,11 +610,11 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                     <tr className="bg-[#eae6df] border-b-2 border-[#09090b] text-[11px] font-black text-[#09090b]">
                       <th className="py-2.5 px-4 whitespace-nowrap">Database</th>
                       {engine === "mysql" && (
-                        <th className="py-2.5 px-2.5 w-[115px] whitespace-nowrap">User DB</th>
+                        <th className="py-2.5 px-3 w-[130px] whitespace-nowrap">User DB</th>
                       )}
-                      <th className="py-2.5 px-2 w-[52px] text-right whitespace-nowrap">Tabel</th>
-                      <th className="py-2.5 px-2.5 w-[84px] text-right whitespace-nowrap">Ukuran</th>
-                      <th className="py-2.5 pl-4 pr-3 w-[340px] text-right whitespace-nowrap">Aksi</th>
+                      <th className="py-2.5 px-2.5 w-[56px] text-right whitespace-nowrap">Tabel</th>
+                      <th className="py-2.5 px-3 w-[92px] text-right whitespace-nowrap">Ukuran</th>
+                      <th className="py-2.5 pl-4 pr-4 w-[390px] text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>

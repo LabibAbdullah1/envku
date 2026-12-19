@@ -997,7 +997,15 @@ if (!$data || ($data['expires'] ?? 0) < time()) {{
 }}
 
 session_name('EnvkuPmaSSO');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+session_id(bin2hex(random_bytes(16)));
 session_start();
+$_SESSION = [];
 $_SESSION['PMA_single_signon_user'] = $data['user'] ?? 'root';
 $_SESSION['PMA_single_signon_password'] = $data['password'] ?? '';
 $_SESSION['PMA_single_signon_host'] = $data['host'] ?? '127.0.0.1';
@@ -1036,9 +1044,17 @@ $cfg['Servers'][2]['AllowNoPassword'] = true;
                 );
                 cfg_changed = true;
             }
-            if !cfg.contains("DisplayServersList") {
+            // Nonaktifkan pmadb/tracking/ZeroConf pada mode SSO agar user khusus 1 DB tidak kena error #1142 pma__tracking
+            if !cfg.contains("Servers'][2]['pmadb']") {
                 cfg.push_str(
-                    "\n// Sembunyikan dropdown 'Current server' agar tidak salah pindah sesi SSO/cookie\n$cfg['DisplayServersList'] = false;\n",
+                    "\n// Hindari error #1142 (pma__tracking) saat login sebagai user khusus 1 DB\n$cfg['ZeroConf'] = false;\n$cfg['Servers'][2]['pmadb'] = '';\n$cfg['Servers'][2]['tracking'] = '';\n",
+                );
+                cfg_changed = true;
+            }
+            // Sembunyikan dropdown 'Current server' di sidebar navigasi phpMyAdmin
+            if !cfg.contains("NavigationDisplayServers") {
+                cfg.push_str(
+                    "\n// Sembunyikan dropdown 'Current server' di sidebar navigasi phpMyAdmin\n$cfg['NavigationDisplayServers'] = false;\n",
                 );
                 cfg_changed = true;
             }
