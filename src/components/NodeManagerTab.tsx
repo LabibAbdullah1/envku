@@ -88,7 +88,7 @@ export default function NodeManagerTab({
                     <button
                       type="button"
                       onClick={() => setNodeDropdownOpen(!nodeDropdownOpen)}
-                      className="w-full text-left bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] text-[#18181b] px-4 py-3 text-xs font-bold outline-none cursor-pointer flex justify-between items-center transition"
+                      className="w-full text-left bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] text-[#18181b] px-4 py-3 text-xs font-bold cursor-pointer flex justify-between items-center transition"
                     >
                       <span>{selectedNodeVersion || "Pilih versi Node.js..."}</span>
                       <span className="text-[#09090b] text-xs font-mono font-black">▼</span>
@@ -136,16 +136,16 @@ export default function NodeManagerTab({
               <div>
                 <label className="text-xs font-black text-[#09090b] uppercase tracking-widest block">Unduh & Pasang Versi Node.js Baru</label>
                 <p className="text-[11px] text-[#71717a] font-medium mt-0.5">
-                  Mendukung rilis resmi. Masukkan versi utama (<strong className="text-[#09090b]">24</strong>, <strong className="text-[#09090b]">22</strong>, <strong className="text-[#09090b]">20</strong>, <strong className="text-[#09090b]">18</strong>, <strong className="text-[#09090b]">lts</strong>) atau semver lengkap (<strong className="text-[#09090b]">20.18.3</strong>).
+                  Mendukung rilis resmi. Masukkan versi utama (<strong className="text-[#09090b]">26</strong>, <strong className="text-[#09090b]">24</strong>, <strong className="text-[#09090b]">22</strong>, <strong className="text-[#09090b]">20</strong>, <strong className="text-[#09090b]">18</strong>, <strong className="text-[#09090b]">lts</strong>) atau semver lengkap (<strong className="text-[#09090b]">26.15.1</strong>).
                 </p>
               </div>
               <form onSubmit={handleInstallNode} className="flex space-x-3.5">
                 <input
                   type="text"
-                  placeholder="Contoh: 24, 22, 20.18.3, 18, atau lts"
+                  placeholder="Contoh: 26, 24, 22, 20.18.3, 18, atau lts"
                   value={nodeVersionToInstall}
                   onChange={(e) => setNodeVersionToInstall(e.target.value)}
-                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#09090b] outline-none font-mono font-black"
+                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#09090b] font-mono font-black"
                 />
                 <button
                   type="submit"
@@ -158,14 +158,18 @@ export default function NodeManagerTab({
               </form>
 
               {/* Quick Select LTS Buttons */}
-              <div className="flex gap-2.5">
-                {(["24", "22", "20", "18"] as const).map((ver) => (
+              <div className="flex flex-wrap gap-2.5">
+                {(["26", "24", "22", "20", "18"] as const).map((ver) => (
                   <button
                     key={ver}
                     type="button"
                     disabled={quickInstallingNode !== null || installingNode}
                     onClick={() => handleQuickInstallNode(ver)}
-                    className="flex-1 py-3 bg-[#ffffff] text-[#18181b] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] text-xs font-black uppercase transition flex items-center justify-center space-x-2 cursor-pointer shrink-0 disabled:opacity-50"
+                    className={`flex-1 min-w-[110px] py-3 border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] text-xs font-black uppercase transition flex items-center justify-center space-x-2 cursor-pointer shrink-0 disabled:opacity-50 ${
+                      ver === "26"
+                        ? "bg-[#bbf7d0] text-[#14532d] hover:bg-[#86efac]"
+                        : "bg-[#ffffff] text-[#18181b] hover:bg-[#7dd3fc]"
+                    }`}
                   >
                     {quickInstallingNode === ver
                       ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -173,11 +177,13 @@ export default function NodeManagerTab({
                     <span>
                       {quickInstallingNode === ver
                         ? `Memasang Node ${ver}...`
-                        : ver === "24"
-                          ? `Node 24 (LTS)`
-                          : ver === "22"
-                            ? `Node 22 (LTS)`
-                            : `Node ${ver}`}
+                        : ver === "26"
+                          ? `Node 26 (LTS)`
+                          : ver === "24"
+                            ? `Node 24 (LTS)`
+                            : ver === "22"
+                              ? `Node 22 (LTS)`
+                              : `Node ${ver}`}
                     </span>
                   </button>
                 ))}

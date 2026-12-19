@@ -213,11 +213,17 @@ async function main() {
     // Cache-bust style.css
     html = html.replace(/style\.css\?v=[\d.]+/g, `style.css?v=${VERSION}`);
 
-    // Update version badge & card tags jika ada
-    html = html.replace(/V[\d]+\.[\d]+\.[\d]+\s*STABLE(\s*RELEASE)?/g, (match, p1) => {
-      return `V${VERSION} STABLE${p1 || ""}`;
-    });
-    html = html.replace(/V[\d]+\.[\d]+\.[\d]+\s*\(STABLE\)/g, `V${VERSION} (STABLE)`);
+    // Update version badge khusus kartu Linux (jangan timpa versi Windows)
+    html = html.replace(
+      /(<span class="version-tag" id="version-badge-appimage">).*?(<\/span>)/,
+      `$1V${VERSION} (STABLE)$2`
+    );
+    if (debFile) {
+      html = html.replace(
+        /(<span class="version-tag" id="version-badge-deb">).*?(<\/span>)/,
+        `$1V${VERSION} (STABLE)$2`
+      );
+    }
 
     // 1. URL tombol download Linux (.AppImage)
     html = html.replace(

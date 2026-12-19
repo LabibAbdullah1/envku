@@ -16,6 +16,7 @@ import DashboardTab from "./components/DashboardTab";
 import DownloaderTab from "./components/DownloaderTab";
 import ServicesTab from "./components/ServicesTab";
 import PortManagerTab from "./components/PortManagerTab";
+import DatabaseManagerTab from "./components/DatabaseManagerTab";
 import ProjectWizardTab from "./components/ProjectWizardTab";
 import PhpSwitcherTab from "./components/PhpSwitcherTab";
 import NodeManagerTab from "./components/NodeManagerTab";
@@ -36,6 +37,7 @@ interface VirtualHostInfo {
   is_node: boolean;
   node_port: number | null;
   has_ssl: boolean;
+  php_version?: string | null;
 }
 
 export default function App() {
@@ -43,7 +45,7 @@ export default function App() {
   const isSplash = typeof window !== "undefined" && window.location.search.includes("splash=true");
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<"dashboard" | "downloader" | "services" | "ports" | "wizard" | "php" | "node" | "support">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "downloader" | "services" | "ports" | "database" | "wizard" | "php" | "node" | "support">("dashboard");
 
   // Theme state
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -84,6 +86,7 @@ export default function App() {
     dir,
     `${dir}${sep}www`,
     `${dir}${sep}Apache24`,
+    `${dir}${sep}php86`,
     `${dir}${sep}php85`,
     `${dir}${sep}php84`,
     `${dir}${sep}php83`,
@@ -644,6 +647,10 @@ export default function App() {
               showToastMsg={showToastMsg}
               onPortResolved={updateServiceStates}
             />
+          )}
+
+          {activeTab === "database" && (
+            <DatabaseManagerTab showToastMsg={showToastMsg} />
           )}
 
           {activeTab === "wizard" && (

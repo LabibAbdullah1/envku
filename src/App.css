@@ -61,24 +61,44 @@ body {
   width: 100vw;
 }
 
-/* ─── Universal 6px Corner Radius Enforcement (Zero Variance) ─── */
-*,
-.rounded-2xl, 
-.rounded-xl, 
-.rounded-lg, 
-.rounded-md, 
-.rounded-sm, 
-.rounded-3xl, 
-.rounded-full,
+/* ─── Accessibility Base Affordances & Focus Ring (R-32, R-39) ─── */
+:is(a[href], button, summary, select, input[type="checkbox"], input[type="radio"]):not(:disabled) {
+  cursor: pointer;
+}
+
+:is(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #09090b !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px #fde047 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ─── Deliberate Corner Radius Tokens (R-11) ─── */
+.rounded-2xl,
+.rounded-xl,
+.rounded-lg,
+.rounded-md,
+.rounded-sm,
+.rounded-3xl,
 .rounded {
   border-radius: var(--radius-default) !important;
 }
 
-/* ─── Global Typography & Headings ─── */
+/* ─── Global Typography & Headings (R-06) ─── */
 h1, h2, h3, h4, h5, h6 {
   font-family: 'Poppins', sans-serif !important;
-  font-weight: 900 !important;
-  text-transform: uppercase !important;
+  font-weight: 800 !important;
   letter-spacing: -0.02em !important;
   color: var(--text-headings) !important;
   text-shadow: none !important;
@@ -86,16 +106,13 @@ h1, h2, h3, h4, h5, h6 {
 
 h2 {
   font-size: 1.5rem !important;
+  font-weight: 900 !important;
   color: var(--text-headings) !important;
 }
 
-label, 
-.text-xs.font-bold, 
-span.text-xs.font-bold {
+label {
   color: var(--text-headings) !important;
-  text-transform: uppercase !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.05em !important;
+  font-weight: 700 !important;
   text-shadow: none !important;
 }
 
@@ -197,8 +214,6 @@ aside nav button.bg-zinc-800\/90 {
 
 /* Universal Button Styles */
 button, .btn, .btn-primary, .btn-secondary {
-  white-space: normal !important;
-  word-break: break-word !important;
   text-align: center;
   border-radius: var(--radius-default) !important;
 }
@@ -308,7 +323,7 @@ textarea {
   border-radius: var(--radius-default) !important;
   font-family: 'Poppins', sans-serif !important;
   font-weight: 600 !important;
-  padding: 10px 14px !important;
+  padding: 8px 12px;
 }
 
 input::placeholder, textarea::placeholder {

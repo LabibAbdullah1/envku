@@ -455,8 +455,9 @@ async fn resolve_node_version(input: &str) -> Result<String, String> {
         "20" => Some("20.20.2"),
         "22" => Some("22.23.4"),
         "24" => Some("24.22.2"),
-        "lts" => Some("24.22.2"),
-        "latest" => Some("24.22.2"),
+        "26" => Some("26.15.1"),
+        "lts" => Some("26.15.1"),
+        "latest" => Some("26.15.1"),
         _ => None,
     };
 
@@ -478,8 +479,10 @@ async fn resolve_node_version(input: &str) -> Result<String, String> {
                                 }
                             }
                         } else if clean == "latest" {
-                            return Ok(ver_num.to_string());
-                        } else if ver_num == clean || ver_num.starts_with(&format!("{}.", clean)) {
+                            if !ver_num.contains('-') {
+                                return Ok(ver_num.to_string());
+                            }
+                        } else if (ver_num == clean || ver_num.starts_with(&format!("{}.", clean))) && !ver_num.contains('-') {
                             return Ok(ver_num.to_string());
                         }
                     }

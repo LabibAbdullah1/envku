@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { RefreshCw, Plus, Play, X, Edit, Check, FolderPlus, Sparkles, Terminal, Copy, CheckCircle2, AlertTriangle, Loader2, Zap } from "lucide-react";
+import { RefreshCw, Plus, Play, X, Edit, Check, FolderPlus, Layers, Lock, Terminal, Copy, CheckCircle2, AlertTriangle, Loader2, Zap } from "lucide-react";
 import { formatFriendlyError } from "../utils/formatError";
 
 interface VirtualHostInfo {
@@ -304,7 +304,7 @@ export default function ProjectWizardTab({
                 : "bg-[#ffffff] text-[#18181b] hover:bg-[#7dd3fc]"
             }`}
           >
-            <FolderPlus className="w-4 h-4 shrink-0" />
+            <FolderPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Daftarkan Folder Ada</span>
           </button>
           <button
@@ -319,7 +319,7 @@ export default function ProjectWizardTab({
                 : "bg-[#ffffff] text-[#18181b] hover:bg-[#fecaca]"
             }`}
           >
-            <Sparkles className="w-4 h-4 shrink-0 text-[#7f1d1d]" />
+            <Layers className="w-4 h-4 shrink-0 text-[#7f1d1d]" aria-hidden="true" />
             <span>Buat Laravel Baru (Composer)</span>
           </button>
         </div>
@@ -347,7 +347,7 @@ export default function ProjectWizardTab({
                       : "bg-[#fffefb] text-[#18181b] hover:bg-[#eae6df]"
                   }`}
                 >
-                  <span>🔴 Laravel Framework</span>
+                  <span>Laravel Framework</span>
                 </button>
                 <button
                   type="button"
@@ -364,7 +364,7 @@ export default function ProjectWizardTab({
                       : "bg-[#fffefb] text-[#18181b] hover:bg-[#eae6df]"
                   }`}
                 >
-                  <span>🌐 General (PHP / Static)</span>
+                  <span>General (PHP / Static)</span>
                 </button>
                 <button
                   type="button"
@@ -378,12 +378,12 @@ export default function ProjectWizardTab({
                       : "bg-[#fffefb] text-[#18181b] hover:bg-[#eae6df]"
                   }`}
                 >
-                  <span>⚡ Node.js Reverse Proxy</span>
+                  <span>Node.js Reverse Proxy</span>
                 </button>
               </div>
               {projectType === "laravel" && !isNodeProject && (
                 <p className="text-[11px] text-[#7f1d1d] pt-1 font-bold">
-                  ✨ Preset Laravel: Menautkan DocumentRoot ke folder <code className="font-mono bg-[#fecaca] px-1 py-0.5 border border-[#09090b] text-[#7f1d1d]">/public</code> dan mengaktifkan mod_rewrite secara otomatis.
+                  Preset Laravel: Menautkan DocumentRoot ke folder <code className="font-mono bg-[#fecaca] px-1 py-0.5 border border-[#09090b] text-[#7f1d1d]">/public</code> dan mengaktifkan mod_rewrite secara otomatis.
                 </p>
               )}
             </div>
@@ -396,7 +396,7 @@ export default function ProjectWizardTab({
                   placeholder="Contoh: Toko Online"
                   value={projectName}
                   onChange={(e) => handleProjectNameChange(e.target.value)}
-                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b] outline-none"
+                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b]"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export default function ProjectWizardTab({
                   placeholder="Contoh: toko.test"
                   value={projectDomain}
                   onChange={(e) => setProjectDomain(e.target.value)}
-                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#09090b] outline-none font-mono font-black"
+                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#09090b] font-mono font-black"
                 />
               </div>
             </div>
@@ -420,7 +420,7 @@ export default function ProjectWizardTab({
                   placeholder={projectType === "laravel" ? "Contoh: D:\\projects\\toko\\public" : "Contoh: D:\\projects\\toko"}
                   value={projectPath}
                   onChange={(e) => setProjectPath(e.target.value)}
-                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#18181b] outline-none font-mono font-semibold"
+                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#18181b] font-mono font-semibold"
                 />
                 <button
                   type="button"
@@ -443,7 +443,7 @@ export default function ProjectWizardTab({
                     max="65535"
                     value={nodePort}
                     onChange={(e) => setNodePort(parseInt(e.target.value) || 3000)}
-                    className="w-32 bg-[#ffffff] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] px-3 py-1.5 text-xs text-[#09090b] outline-none font-mono font-bold"
+                    className="w-32 bg-[#ffffff] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] px-3 py-1.5 text-xs text-[#09090b] font-mono font-bold"
                   />
                 </div>
               </div>
@@ -454,7 +454,7 @@ export default function ProjectWizardTab({
           <div className="space-y-5 animate-fade-in">
             <div className="p-4 bg-[#fef08a] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b]">
               <div className="flex items-start space-x-3">
-                <Sparkles className="w-5 h-5 text-[#713f12] shrink-0 mt-0.5" />
+                <Layers className="w-5 h-5 text-[#713f12] shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="space-y-1">
                   <h4 className="text-xs font-black text-[#713f12] uppercase">Generator Proyek Laravel Resmi Terbaru</h4>
                   <p className="text-xs text-[#713f12] leading-relaxed font-semibold">
@@ -472,7 +472,7 @@ export default function ProjectWizardTab({
                   placeholder="Contoh: toko-online"
                   value={projectName}
                   onChange={(e) => handleProjectNameChange(e.target.value)}
-                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b] outline-none"
+                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b]"
                 />
               </div>
 
@@ -483,7 +483,7 @@ export default function ProjectWizardTab({
                   placeholder="Contoh: toko-online.test"
                   value={projectDomain}
                   onChange={(e) => setProjectDomain(e.target.value)}
-                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#7f1d1d] outline-none font-mono font-black"
+                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#7f1d1d] font-mono font-black"
                 />
               </div>
             </div>
@@ -496,7 +496,7 @@ export default function ProjectWizardTab({
                   placeholder="Contoh: D:\projects (akan dibuat folder D:\projects\toko-online)"
                   value={parentPath}
                   onChange={(e) => setParentPath(e.target.value)}
-                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#18181b] outline-none font-mono font-semibold"
+                  className="flex-1 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs text-[#18181b] font-mono font-semibold"
                 />
                 <button
                   type="button"
@@ -526,7 +526,7 @@ export default function ProjectWizardTab({
                   <select
                     value={selectedPhpVersion || (activePhpVersion !== "unknown" ? activePhpVersion : installedPhpVersions[0].id)}
                     onChange={(e) => setSelectedPhpVersion(e.target.value)}
-                    className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b] outline-none cursor-pointer appearance-none pr-10"
+                    className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b] cursor-pointer appearance-none pr-10"
                   >
                     {installedPhpVersions.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -545,7 +545,7 @@ export default function ProjectWizardTab({
                 </div>
               )}
               <p className="text-[11px] text-[#52525b] font-medium leading-relaxed">
-                💡 Envku otomatis memverifikasi & mengaktifkan ekstensi PHP yang dibutuhkan (<code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">curl</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">mbstring</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">openssl</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">pdo_mysql</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">fileinfo</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">zip</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">intl</code>) agar pembuatan proyek Laravel berjalan lancar.
+                Envku otomatis memverifikasi & mengaktifkan ekstensi PHP yang dibutuhkan (<code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">curl</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">mbstring</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">openssl</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">pdo_mysql</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">fileinfo</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">zip</code>, <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">intl</code>) agar pembuatan proyek Laravel berjalan lancar.
               </p>
             </div>
           </div>
@@ -589,7 +589,7 @@ export default function ProjectWizardTab({
               </>
             ) : wizardMode === "create_laravel" ? (
               <>
-                <Sparkles className="w-4 h-4 shrink-0 text-[#7f1d1d]" />
+                <Layers className="w-4 h-4 shrink-0 text-[#7f1d1d]" aria-hidden="true" />
                 <span>Buat Proyek Laravel Terbaru (Auto Composer)</span>
               </>
             ) : (
@@ -625,8 +625,8 @@ export default function ProjectWizardTab({
             </div>
             <div className="flex items-center gap-2">
               {terminalStatus === "running" && (
-                <span className="px-2.5 py-1 text-[11px] font-black uppercase bg-[#bbf7d0] text-[#14532d] border border-[#09090b] rounded-[6px] flex items-center gap-1.5 animate-pulse">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> BERJALAN
+                <span className="px-2.5 py-1 text-[11px] font-black uppercase bg-[#bbf7d0] text-[#14532d] border border-[#09090b] rounded-[6px] flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> BERJALAN
                 </span>
               )}
               {terminalStatus === "success" && (
@@ -645,8 +645,9 @@ export default function ProjectWizardTab({
                   onClick={() => setShowTerminalModal(false)}
                   className="p-1 hover:bg-[#fffefb] border border-[#09090b] rounded-[6px] cursor-pointer"
                   title="Tutup Log Terminal"
+                  aria-label="Tutup Log Terminal"
                 >
-                  <X className="w-4 h-4 text-[#09090b]" />
+                  <X className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -745,7 +746,7 @@ export default function ProjectWizardTab({
                       </span>
                       {vh.has_ssl && (
                         <span className="text-[10px] font-black px-2 py-0.5 bg-[#bbf7d0] text-[#14532d] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] font-mono flex items-center gap-1">
-                          🔒 SSL
+                          <Lock className="w-3 h-3" aria-hidden="true" /> SSL
                         </span>
                       )}
                     </div>
@@ -766,13 +767,13 @@ export default function ProjectWizardTab({
                       <button
                         onClick={() => handleOptimizeLaravel(vh)}
                         disabled={optimizingDomain === vh.domain}
-                        className="py-2 px-3 bg-[#e0e7ff] text-[#3730a3] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#c7d2fe] text-xs font-black transition flex items-center justify-center space-x-1.5 cursor-pointer uppercase shrink-0"
+                        className="py-2 px-3 bg-[#eae6df] text-[#09090b] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#fde047] text-xs font-black transition flex items-center justify-center space-x-1.5 cursor-pointer uppercase shrink-0"
                         title="Optimasi Autoload (composer dump-autoload -o) & Cache Laravel (php artisan optimize)"
                       >
                         {optimizingDomain === vh.domain ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                         ) : (
-                          <Zap className="w-3.5 h-3.5 text-[#4338ca] fill-current" />
+                          <Zap className="w-3.5 h-3.5 text-[#09090b] fill-current" aria-hidden="true" />
                         )}
                         <span className="hidden sm:inline">Optimalkan</span>
                       </button>
@@ -781,15 +782,17 @@ export default function ProjectWizardTab({
                       onClick={() => handleStartEdit(vh)}
                       className="py-2 px-3 bg-[#ffffff] text-[#18181b] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] text-xs font-black transition flex items-center justify-center cursor-pointer shrink-0"
                       title="Edit Host"
+                      aria-label={`Edit host ${vh.domain}`}
                     >
-                      <Edit className="w-4 h-4" />
+                      <Edit className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                       onClick={() => handleDeleteHost(vh.domain)}
                       className="py-2 px-3 bg-[#fecaca] text-[#7f1d1d] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#fca5a5] text-xs font-black transition flex items-center justify-center cursor-pointer shrink-0"
                       title="Hapus Host"
+                      aria-label={`Hapus host ${vh.domain}`}
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>

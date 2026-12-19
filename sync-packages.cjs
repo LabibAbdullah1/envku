@@ -47,6 +47,12 @@ const PACKAGES = [
     phpVersionPrefix: "php-8.5"
   },
   {
+    name: "PHP 8.6 RC (Windows)",
+    destDir: path.join(PACKAGES_DIR, "win"),
+    fileName: "php8.6.zip",
+    url: "https://downloads.php.net/~windows/qa/php-8.6.1RC1-Win32-vs18-x64.zip"
+  },
+  {
     name: "MySQL 8.0 (Windows)",
     destDir: path.join(PACKAGES_DIR, "win"),
     fileName: "mysql8.0.zip",

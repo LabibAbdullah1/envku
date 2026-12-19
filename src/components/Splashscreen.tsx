@@ -74,7 +74,7 @@ export default function Splashscreen({ isSplash }: SplashscreenProps) {
 
         {/* Logo box with subtle bounce */}
         <div className="relative flex items-center justify-center mt-2">
-          <div className="absolute inset-0 bg-[#fde047] border-2 border-[#09090b] rounded-full scale-110 opacity-30 animate-pulse" />
+          <div className="absolute inset-0 bg-[#fde047] border-2 border-[#09090b] rounded-full scale-110 opacity-30" />
           <img src={envkuLogo} alt="Envku" className="w-[68px] h-[68px] object-contain relative z-10 transition-transform duration-300 hover:scale-105" />
         </div>
 

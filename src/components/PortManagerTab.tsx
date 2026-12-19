@@ -266,7 +266,7 @@ export default function PortManagerTab({ showToastMsg, onPortResolved }: PortMan
             placeholder="Contoh: 8080"
             value={customPortInput}
             onChange={(e) => setCustomPortInput(e.target.value)}
-            className="flex-1 px-4 py-2.5 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#fde047]"
+            className="flex-1 px-4 py-2.5 bg-[#ffffff] border-2.5 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] text-xs font-mono font-bold"
           />
           <button
             type="submit"

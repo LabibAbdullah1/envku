@@ -26,6 +26,10 @@ fn get_component_urls(component_id: &str) -> Result<ComponentUrls<'static>, Stri
             primary: "https://envku.subly.my.id/packages/win/apache2.4.zip",
             fallback: "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.68-260617-Win64-VS18.zip",
         }),
+        "php86" => Ok(ComponentUrls {
+            primary: "https://envku.subly.my.id/packages/win/php8.6.zip",
+            fallback: "https://downloads.php.net/~windows/qa/php-8.6.1RC1-Win32-vs18-x64.zip",
+        }),
         "php85" => Ok(ComponentUrls {
             primary: "https://envku.subly.my.id/packages/win/php8.5.zip",
             fallback: "https://windows.php.net/downloads/releases/php-8.5.10-Win32-vs17-x64.zip",
@@ -414,7 +418,7 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
     // Stop services & forcefully terminate any lingering processes to release file locks
     #[cfg(target_os = "windows")]
     {
-        if component_id == "apache" || component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
+        if component_id == "apache" || component_id == "php86" || component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
             let _ = crate::commands::services::control_service("Apache2.4".to_string(), "stop".to_string());
             let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "httpd.exe"]).output();
             let _ = crate::create_hidden_command("taskkill").args(&["/F", "/IM", "php-cgi.exe"]).output();
@@ -448,7 +452,7 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
     }
     #[cfg(target_os = "linux")]
     {
-        if component_id == "apache" || component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
+        if component_id == "apache" || component_id == "php86" || component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
             let _ = crate::commands::services::control_service("apache".to_string(), "stop".to_string());
         }
 
@@ -468,6 +472,7 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
     if is_zip {
         // Extraction target directories
         let extract_dest = match component_id.as_str() {
+            "php86" => server_dir.join("php86"),
             "php85" => server_dir.join("php85"),
             "php84" => server_dir.join("php84"),
             "php83" => server_dir.join("php83"),
@@ -595,7 +600,7 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
                     if !php_conf_file.exists() {
                         let _ = fs::write(&php_conf_file, "# Envku Modular PHP Configuration\n# Diperbarui secara otomatis saat memilih versi PHP di PHP Switcher\n");
                     }
-                    let all_php = vec!["php85", "php84", "php83", "php82"];
+                    let all_php = vec!["php86", "php85", "php84", "php83", "php82"];
                     for php_ver in all_php {
                         if server_dir.join(php_ver).exists() {
                             let _ = crate::commands::php::switch_php_version(php_ver.to_string());
@@ -754,7 +759,7 @@ $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
                     let _ = fs::write(config_path, pma_config);
                 }
             }
-            "php85" | "php84" | "php83" | "php82" => {
+            "php86" | "php85" | "php84" | "php83" | "php82" => {
                 let php_dir = server_dir.join(&component_id);
 
                 // Flatten single inner directory if present in zip
@@ -808,12 +813,13 @@ $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
         false,
         None,
         false,
+        None,
     );
 
     // Automatically register newly downloaded paths to system PATH
     let _ = crate::platform::env_path::register_system_paths();
 
-    if component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
+    if component_id == "php86" || component_id == "php85" || component_id == "php84" || component_id == "php83" || component_id == "php82" {
         let active = crate::commands::php::get_active_php_version().unwrap_or_default();
         if active == "unknown" || active.is_empty() {
             let _ = crate::commands::php::switch_php_version(component_id.clone());
@@ -1115,8 +1121,9 @@ IncludeOptional {0}/Apache24/conf/extra/httpd-vhosts.conf
             emit_progress(&app, &component_id, 100);
             Ok("Apache2 berhasil diinstal dan dikonfigurasi di Linux.".to_string())
         }
-        "php85" | "php84" | "php83" | "php82" => {
+        "php86" | "php85" | "php84" | "php83" | "php82" => {
             let php_version_dot = match component_id.as_str() {
+                "php86" => "8.6",
                 "php85" => "8.5",
                 "php84" => "8.4",
                 "php83" => "8.3",
@@ -1429,6 +1436,7 @@ $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
                     false,
                     None,
                     false,
+                    None,
                 );
             }
 
@@ -1461,7 +1469,7 @@ $cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
             let target_php = if !active_php.is_empty() && active_php != "unknown" && server_dir.join(&active_php).join("bin").join("php").exists() {
                 active_php
             } else {
-                ["php85", "php84", "php83", "php82"]
+                ["php86", "php85", "php84", "php83", "php82"]
                     .iter()
                     .find(|v| server_dir.join(v).join("bin").join("php").exists())
                     .map(|s| s.to_string())
@@ -1506,7 +1514,7 @@ pub fn delete_component(component_id: String) -> Result<String, String> {
         "php85" | "php84" | "php83" | "php82" => {
             let active_php = crate::commands::php::get_active_php_version().unwrap_or_default();
             if active_php == component_id {
-                let all = vec!["php85", "php84", "php83", "php82"];
+                let all = vec!["php86", "php85", "php84", "php83", "php82"];
                 let other_installed = all.into_iter().find(|id| *id != component_id && server_dir.join(id).exists());
                 if let Some(other_id) = other_installed {
                     let _ = crate::commands::php::switch_php_version(other_id.to_string());

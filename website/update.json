@@ -1,11 +1,11 @@
 {
-  "version": "1.5.3",
-  "notes": "Pembaruan v1.5.2: Penambahan PostgreSQL 18 sebagai database server",
-  "pub_date": "2026-12-04T10:08:48.895Z",
+  "version": "1.6.0",
+  "notes": "",
+  "pub_date": "2026-12-19T10:14:01.486Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://envku.subly.my.id/downloads/Envku_1.5.3_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3MEJkODFXS1FGQ2tFajk1b0RtOEtQRkRHWVFsblVBc1hHMHZDaTdsazhyUXYxSHpPaUl6ZTFiOEdOcHk5dGRXcitIeUd1Um9QSGszN1RqSGdNOGYrMEE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mzc4OTI3CWZpbGU6RW52a3VfMS41LjNfeDY0LXNldHVwLmV4ZQpqT2hWRW9sbW82VFE4cjRUWlpHNnloTnVDQUxTV1YwOWRydzFYTnZxNG44eU41OEtSL2Zxd2Z5R3pUbUQveVRkUGVhSUo1YStwUFRhRU5TOFN4N3BBQT09Cg=="
+      "url": "https://envku.subly.my.id/downloads/Envku_1.6.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3ME8wS08xVjVackpSOXFZeGhPaVdFVWJTcm8yMFhNc09aY2tWUjBtTHdRT1BCT05HRnhHWHNuN0w0bG85UStPSkE0RExxSVVoRnBLSm9kWUlVK21vaWcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Njc1MjQwCWZpbGU6RW52a3VfMS42LjBfeDY0LXNldHVwLmV4ZQp4b2hkbkY3OE9iQnZLanVERjVkWlYwZllNOWI5Z0duKzd3djQvQ01PWTIrQ1RoWktlbnYrVDl4aHRwUWlxTlY1VmxsSVNyUEtkYkl0ODZHdjljR0JEUT09Cg=="
     }
   }
 }

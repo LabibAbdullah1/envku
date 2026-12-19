@@ -73,7 +73,8 @@ fn ensure_phpmyadmin_host() {
         pma_path.to_string_lossy().to_string(),
         false,
         None,
-        false
+        false,
+        None
     );
 }
 

@@ -185,8 +185,11 @@ async function main() {
       return `V${VERSION} STABLE${p1 || ""}`;
     });
 
-    // 2. Version-tag di download card (misal: V1.4.5 (STABLE))
-    html = html.replace(/V[\d]+\.[\d]+\.[\d]+\s*\(STABLE\)/g, `V${VERSION} (STABLE)`);
+    // 2. Version-tag khusus kartu Windows (jangan timpa versi Linux yang mungkin tertinggal)
+    html = html.replace(
+      /(<span class="version-tag" id="version-badge-win">).*?(<\/span>)/,
+      `$1V${VERSION} (STABLE)$2`
+    );
 
     // 3. URL tombol download Windows
     html = html.replace(/href="downloads\/Envku_[\d.]+_x64-setup\.exe"/g, `href="downloads/${EXE_NAME}"`);

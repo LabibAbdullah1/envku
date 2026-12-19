@@ -46,6 +46,14 @@ export default function DownloaderTab({
       tag: "HTTP v2.4",
     },
     {
+      id: "php86",
+      name: "PHP 8.6 Engine (RC)",
+      category: "server",
+      description: isLinux ? "PHP 8.6 x64 Engine preview/RC untuk modul Apache." : "PHP 8.6.1 RC1 x64 Thread Safe (VS18) kanal QA resmi.",
+      installedPath: getPath("php86", "php86"),
+      tag: "Preview / RC",
+    },
+    {
       id: "php85",
       name: "PHP 8.5 Engine",
       category: "server",

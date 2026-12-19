@@ -30,6 +30,7 @@ export default function PhpSwitcherTab({
   const isLinux = baseDir.startsWith("/") || !baseDir.includes("\\");
 
   const allPhpVersions: PhpVersionMeta[] = [
+    { id: "php86", name: "PHP 8.6", label: "PHP 8.6 Engine (RC)", badge: "Preview / RC" },
     { id: "php85", name: "PHP 8.5", label: "PHP 8.5 Engine", badge: "Rilis Terbaru" },
     { id: "php84", name: "PHP 8.4", label: "PHP 8.4 Engine", badge: "Standar Modern" },
     { id: "php83", name: "PHP 8.3", label: "PHP 8.3 Engine", badge: "Stable Thread-Safe" },
@@ -113,7 +114,7 @@ export default function PhpSwitcherTab({
           <div className="flex items-center space-x-3 text-xs text-[#09090b] bg-[#fffefb] px-4 py-2.5 border-2.5 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] w-fit">
             <span className="font-black text-[#52525b] uppercase">Versi PHP Aktif:</span>
             <span className="font-mono bg-[#fde047] border-2 border-[#09090b] px-3 py-1 text-[#09090b] font-black flex items-center gap-1.5 shadow-[2px_2px_0px_0px_#09090b]">
-              <span className="w-2 h-2 rounded-full bg-[#09090b] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#09090b]" aria-hidden="true" />
               {activePhpVersion === "unknown"
                 ? "BELUM DIPILIH"
                 : activePhpVersion.toUpperCase()}
@@ -168,7 +169,7 @@ export default function PhpSwitcherTab({
                   disabled={switchingPhp !== null || isActive}
                   className={`p-4 border-3 border-[#09090b] text-left transition-all duration-150 flex flex-col justify-between min-h-[130px] ${
                     isSwitchingThis
-                      ? "bg-[#7dd3fc] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b] animate-pulse cursor-wait"
+                      ? "bg-[#7dd3fc] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b] cursor-wait"
                       : isActive
                         ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b] cursor-default opacity-100"
                         : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#eae6df] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#09090b] cursor-pointer"
@@ -182,7 +183,7 @@ export default function PhpSwitcherTab({
                       </span>
                     ) : isActive ? (
                       <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 border-2 border-[#09090b] bg-[#ffffff] text-[#09090b] inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#14532d] animate-pulse shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-[#14532d] shrink-0" aria-hidden="true" />
                         <span>AKTIF • {ver.badge.toUpperCase()}</span>
                       </span>
                     ) : (
@@ -224,7 +225,7 @@ export default function PhpSwitcherTab({
                 placeholder="Cari ekstensi..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2 text-xs text-[#18181b] outline-none w-full sm:w-48 font-mono font-bold"
+                className="bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2 text-xs text-[#18181b] w-full sm:w-48 font-mono font-bold"
               />
             </div>
           </div>

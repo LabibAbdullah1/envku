@@ -11,6 +11,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
     {
         let _ = server_dir;
         let php_version_dot = match version_id {
+            "php86" => "8.6",
             "php85" => "8.5",
             "php84" => "8.4",
             "php83" => "8.3",
@@ -77,11 +78,16 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
         content = lines.join("\n");
     }
 
-    // 2. Meredam peringatan E_DEPRECATED agar tidak merusak session & header phpMyAdmin di PHP 8.4+
-    if content.contains("error_reporting = E_ALL") && !content.contains("& ~E_DEPRECATED") {
+    // 2. Meredam peringatan E_DEPRECATED & E_USER_DEPRECATED tanpa E_STRICT (yang sudah deprecated di PHP 8.4+)
+    if content.contains("error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE") {
+        content = content.replace(
+            "error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE",
+            "error_reporting = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED"
+        );
+    } else if content.contains("error_reporting = E_ALL") && !content.contains("& ~E_DEPRECATED") {
         content = content.replace(
             "error_reporting = E_ALL",
-            "error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE"
+            "error_reporting = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED"
         );
     }
 
@@ -117,6 +123,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
     #[cfg(target_os = "linux")]
     {
         let php_version_dot = match version_id {
+            "php86" => "8.6",
             "php85" => "8.5",
             "php84" => "8.4",
             "php83" => "8.3",
@@ -129,26 +136,44 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
     }
 
     // 4. Konfigurasi OPcache untuk performa maksimal autoload Laravel di Windows
-    let is_opcache_active = content.lines().any(|l| {
-        let t = l.trim();
-        !t.starts_with(';') && is_real_extension_line(t, "opcache", true)
-    });
-    if !is_opcache_active {
-        let mut line_replaced = false;
-        let mut new_lines = Vec::new();
-        for l in content.lines() {
-            if !line_replaced && l.trim().starts_with(';') && is_real_extension_line(l, "opcache", true) {
-                new_lines.push("zend_extension=opcache".to_string());
-                line_replaced = true;
+    // Mulai PHP 8.5+, OPcache sudah built-in di inti PHP sehingga php_opcache.dll tidak ada di ext/.
+    let opcache_dll_exists = php_dir.join("ext").join("php_opcache.dll").exists();
+    if opcache_dll_exists {
+        let is_opcache_active = content.lines().any(|l| {
+            let t = l.trim();
+            !t.starts_with(';') && is_real_extension_line(t, "opcache", true)
+        });
+        if !is_opcache_active {
+            let mut line_replaced = false;
+            let mut new_lines = Vec::new();
+            for l in content.lines() {
+                if !line_replaced && l.trim().starts_with(';') && is_real_extension_line(l, "opcache", true) {
+                    new_lines.push("zend_extension=opcache".to_string());
+                    line_replaced = true;
+                } else {
+                    new_lines.push(l.to_string());
+                }
+            }
+            if line_replaced {
+                content = new_lines.join("\n");
             } else {
-                new_lines.push(l.to_string());
+                content.push_str("\nzend_extension=opcache\n");
             }
         }
-        if line_replaced {
-            content = new_lines.join("\n");
-        } else {
-            content.push_str("\nzend_extension=opcache\n");
-        }
+    } else {
+        // Nonaktifkan baris zend_extension=opcache aktif agar PHP 8.5/8.6 tidak menampilkan warning
+        let new_lines: Vec<String> = content
+            .lines()
+            .map(|l| {
+                let t = l.trim();
+                if !t.starts_with(';') && is_real_extension_line(t, "opcache", true) {
+                    format!(";{}", t)
+                } else {
+                    l.to_string()
+                }
+            })
+            .collect();
+        content = new_lines.join("\n");
     }
 
     let opcache_settings = [
@@ -359,12 +384,13 @@ PHPIniDir "{}/{}"
         
         // Disable other mod_php and enable target mod_php
         let target_mod = match version_id.as_str() {
+            "php86" => "php8.6",
             "php85" => "php8.5",
             "php84" => "php8.4",
             "php83" => "php8.3",
             _ => "php8.2",
         };
-        let all_mods = vec!["php8.2", "php8.3", "php8.4", "php8.5"];
+        let all_mods = vec!["php8.2", "php8.3", "php8.4", "php8.5", "php8.6"];
         let dismod_cmds: Vec<String> = all_mods.into_iter().filter(|m| *m != target_mod).map(|m| format!("a2dismod {} || true", m)).collect();
         let cmd_str = format!("{}; a2enmod {}; systemctl restart envku-apache", dismod_cmds.join("; "), target_mod);
         let _ = crate::execute_elevated_command(&["sh", "-c", &cmd_str]);
@@ -385,7 +411,9 @@ pub fn get_active_php_version() -> Result<String, String> {
                 for line in content.lines() {
                     let trimmed = line.trim();
                     if trimmed.starts_with("LoadModule php_module") && !trimmed.starts_with('#') {
-                        if trimmed.contains("php85") {
+                        if trimmed.contains("php86") {
+                            return Ok("php86".to_string());
+                        } else if trimmed.contains("php85") {
                             return Ok("php85".to_string());
                         } else if trimmed.contains("php84") {
                             return Ok("php84".to_string());
@@ -405,7 +433,9 @@ pub fn get_active_php_version() -> Result<String, String> {
                 for line in content.lines() {
                     let trimmed = line.trim();
                     if trimmed.starts_with("LoadModule php_module") && !trimmed.starts_with('#') {
-                        if trimmed.contains("php85") {
+                        if trimmed.contains("php86") {
+                            return Ok("php86".to_string());
+                        } else if trimmed.contains("php85") {
                             return Ok("php85".to_string());
                         } else if trimmed.contains("php84") {
                             return Ok("php84".to_string());
@@ -426,7 +456,9 @@ pub fn get_active_php_version() -> Result<String, String> {
         if php_symlink.exists() || php_symlink.is_symlink() {
             if let Ok(target) = fs::read_link(&php_symlink) {
                 let target_str = target.to_string_lossy();
-                if target_str.contains("php85") {
+                if target_str.contains("php86") {
+                    return Ok("php86".to_string());
+                } else if target_str.contains("php85") {
                     return Ok("php85".to_string());
                 } else if target_str.contains("php84") {
                     return Ok("php84".to_string());
@@ -568,17 +600,25 @@ pub fn get_php_extensions(version_id: String) -> Result<Vec<PhpExtensionInfo>, S
         let content = fs::read_to_string(&php_ini_path)
             .map_err(|e| format!("Gagal membaca php.ini: {}", e))?;
 
+        let opcache_dll_exists = server_dir.join(&version_id).join("ext").join("php_opcache.dll").exists();
         let mut result = Vec::new();
         for ext in target_extensions {
             let is_zend = ext == "opcache";
-            let mut enabled = false;
+            let mut enabled = if ext == "opcache" && !opcache_dll_exists {
+                // Built-in pada PHP 8.5 / 8.6
+                true
+            } else {
+                false
+            };
 
-            for line in content.lines() {
-                if is_real_extension_line(line, ext, is_zend) {
-                    let trimmed = line.trim();
-                    if !trimmed.starts_with(';') {
-                        enabled = true;
-                        break;
+            if !enabled {
+                for line in content.lines() {
+                    if is_real_extension_line(line, ext, is_zend) {
+                        let trimmed = line.trim();
+                        if !trimmed.starts_with(';') {
+                            enabled = true;
+                            break;
+                        }
                     }
                 }
             }

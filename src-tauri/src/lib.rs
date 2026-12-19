@@ -350,7 +350,17 @@ pub fn run() {
             commands::common::open_in_browser,
             commands::common::close_splashscreen,
             commands::pre_flight::check_pre_flight,
-            commands::pre_flight::resolve_port_conflict
+            commands::pre_flight::resolve_port_conflict,
+            commands::database::db_sync_overview,
+            commands::database::db_create_database,
+            commands::database::db_drop_database,
+            commands::database::db_create_user,
+            commands::database::db_assign_database_user,
+            commands::database::db_drop_user,
+            commands::database::db_update_admin_password,
+            commands::database::db_export_sql,
+            commands::database::db_import_sql,
+            commands::database::db_open_phpmyadmin_sso
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

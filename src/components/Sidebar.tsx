@@ -1,153 +1,124 @@
-import { 
-  Activity, 
-  Download, 
-  Layers, 
+import {
+  Activity,
+  Download,
+  Layers,
   Radio,
-  Plus, 
-  Code, 
+  Plus,
+  Code,
   Globe,
-  Bug
+  Database,
+  Bug,
 } from "lucide-react";
 import envkuLogo from "../assets/envku-logo.svg";
 
+type TabId =
+  | "dashboard"
+  | "downloader"
+  | "services"
+  | "ports"
+  | "database"
+  | "wizard"
+  | "php"
+  | "node"
+  | "support";
+
 interface SidebarProps {
-  activeTab: "dashboard" | "downloader" | "services" | "ports" | "wizard" | "php" | "node" | "support";
-  setActiveTab: (tab: "dashboard" | "downloader" | "services" | "ports" | "wizard" | "php" | "node" | "support") => void;
-  theme: "light" | "dark";
-  setTheme: (theme: "light" | "dark") => void;
+  activeTab: TabId;
+  setActiveTab: (tab: TabId) => void;
+  theme?: "light" | "dark";
+  setTheme?: (theme: "light" | "dark") => void;
 }
+
+const NAV_GROUPS: { label: string; items: { id: TabId; label: string; icon: typeof Activity }[] }[] = [
+  {
+    label: "Ringkasan & Server",
+    items: [
+      { id: "dashboard", label: "Dashboard", icon: Activity },
+      { id: "services", label: "Service Panel", icon: Layers },
+      { id: "ports", label: "Kelola Port", icon: Radio },
+    ],
+  },
+  {
+    label: "Proyek & Runtime",
+    items: [
+      { id: "wizard", label: "Project Wizard", icon: Plus },
+      { id: "database", label: "Database", icon: Database },
+      { id: "php", label: "PHP Switcher", icon: Code },
+      { id: "node", label: "Node.js / NVM", icon: Globe },
+    ],
+  },
+  {
+    label: "Sistem",
+    items: [
+      { id: "downloader", label: "Downloader", icon: Download },
+      { id: "support", label: "Lapor Bug & Star", icon: Bug },
+    ],
+  },
+];
 
 export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
   return (
-    <aside className="w-[240px] border-r-3 border-[#09090b] bg-[#eae6df] flex flex-col justify-between p-6 z-20 shrink-0 select-none">
-      <div className="space-y-8">
-        
+    <aside className="w-[240px] border-r-3 border-[#09090b] bg-[#eae6df] flex flex-col justify-between p-5 z-20 shrink-0 select-none overflow-y-auto">
+      <div className="space-y-6">
         {/* Brand header */}
         <div className="flex items-center space-x-3 px-1">
-          <img src={envkuLogo} alt="Envku Logo" className="w-8 h-8 object-contain shrink-0" />
+          <img
+            src={envkuLogo}
+            alt="Logo Envku"
+            width={32}
+            height={32}
+            className="w-8 h-8 object-contain shrink-0"
+          />
           <div>
-            <h1 className="text-sm font-black text-[#09090b] tracking-wider uppercase">Envku</h1>
-            <span className="text-[10px] text-[#52525b] font-mono font-black tracking-widest block mt-0.5">ORCHESTRATOR</span>
+            <h1 className="text-sm font-black text-[#09090b] tracking-tight leading-none">
+              Envku
+            </h1>
+            <span className="text-[11px] text-[#52525b] font-semibold block mt-1 leading-none">
+              Orchestrator
+            </span>
           </div>
         </div>
 
-        {/* Navigation Tab Links */}
-        <nav className="space-y-2.5">
-          <button
-            onClick={() => setActiveTab("dashboard")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "dashboard" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Activity className="w-4 h-4 shrink-0" />
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("downloader")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "downloader" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Download className="w-4 h-4 shrink-0" />
-            <span>Downloader</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("services")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "services" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Layers className="w-4 h-4 shrink-0" />
-            <span>Service Panel</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("ports")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "ports" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Radio className="w-4 h-4 shrink-0" />
-            <span>Kelola Port</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("wizard")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "wizard" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Project Wizard</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("php")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "php" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Code className="w-4 h-4 shrink-0" />
-            <span>PHP Switcher</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("node")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "node" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Globe className="w-4 h-4 shrink-0" />
-            <span>Node.js / NVM</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("support")}
-            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-black transition-all duration-150 cursor-pointer border-2.5 border-[#09090b] ${
-              activeTab === "support" 
-                ? "bg-[#fde047] text-[#09090b] shadow-[4px_4px_0px_0px_#09090b]" 
-                : "bg-[#ffffff] text-[#18181b] shadow-[3px_3px_0px_0px_#09090b] hover:bg-[#7dd3fc] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#09090b]"
-            }`}
-          >
-            <Bug className="w-4 h-4 shrink-0" />
-            <span>Lapor Bug & Star</span>
-          </button>
+        {/* Grouped Navigation */}
+        <nav aria-label="Navigasi utama" className="space-y-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-2">
+              <p className="px-1 text-[10px] font-bold text-[#52525b] uppercase tracking-wider">
+                {group.label}
+              </p>
+              <div className="space-y-1.5">
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const isActive = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => setActiveTab(id)}
+                      className={`w-full flex items-center space-x-3 px-3.5 py-2.5 text-xs font-bold transition-colors duration-150 cursor-pointer border-2.5 border-[#09090b] rounded-[6px] ${
+                        isActive
+                          ? "bg-[#fde047] text-[#09090b] shadow-[3px_3px_0px_0px_#09090b] font-black"
+                          : "bg-[#ffffff] text-[#18181b] hover:bg-[#f4f1ea] active:translate-y-[1px]"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </div>
 
-      <div className="space-y-4">
-        {/* Environment Badge */}
-        <div className="border-t-2 border-[#09090b] pt-4">
-          <div className="bg-[#bbf7d0] border-2 border-[#09090b] p-2.5 shadow-[3px_3px_0px_0px_#09090b] flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-[#14532d] tracking-wider">Base Cream Theme</span>
-            <span className="w-2.5 h-2.5 bg-[#14532d] border border-[#09090b] animate-pulse" />
-          </div>
-        </div>
-
-        {/* Footer info */}
-        <div className="border-t-2 border-[#09090b] pt-3 text-[11px] text-[#52525b] font-mono font-bold flex items-center justify-between">
-          <span>Admin Elevated</span>
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full bg-[#14532d] opacity-75"></span>
-            <span className="relative inline-flex h-2.5 w-2.5 bg-[#14532d] border border-[#09090b]"></span>
-          </span>
-        </div>
+      {/* Honest static session footer (no endless pulse/ping or fake theme toggle) */}
+      <div className="border-t-2 border-[#09090b] pt-3 mt-6 flex items-center justify-between text-[11px] text-[#52525b] font-semibold">
+        <span>Sesi Lokal</span>
+        <span className="inline-flex items-center gap-1.5 text-[#14532d] font-bold">
+          <span className="w-2 h-2 rounded-full bg-[#14532d]" aria-hidden="true" />
+          Admin
+        </span>
       </div>
     </aside>
   );

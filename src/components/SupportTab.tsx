@@ -300,7 +300,7 @@ ${folderDetails}`;
               placeholder="Contoh: Apache gagal start setelah ubah PHP version"
               value={bugTitle}
               onChange={(e) => setBugTitle(e.target.value)}
-              className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#18181b] outline-none font-semibold"
+              className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#18181b] font-semibold"
               required
             />
           </div>
@@ -312,7 +312,7 @@ ${folderDetails}`;
               value={bugDesc}
               onChange={(e) => setBugDesc(e.target.value)}
               rows={4}
-              className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#18181b] outline-none resize-none font-semibold"
+              className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-3 text-xs text-[#18181b] resize-none font-semibold"
             />
           </div>
 
