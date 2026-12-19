@@ -21,6 +21,7 @@ import {
   EyeOff,
   ChevronDown,
   X,
+  Pencil,
 } from "lucide-react";
 import { formatFriendlyError } from "../utils/formatError";
 
@@ -38,6 +39,7 @@ interface DbUserInfo {
   host: string;
   has_saved_password: boolean;
   is_admin: boolean;
+  assigned_db: string | null;
 }
 
 interface DbOverview {
@@ -96,7 +98,7 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
   const [showAdminPw, setShowAdminPw] = useState<boolean>(false);
   const [copiedDb, setCopiedDb] = useState<string | null>(null);
 
-  // Custom dropdown, confirmation modal, & assign user modal
+  // Custom dropdown, confirmation modal, assign user modal, rename DB modal, & edit user modal
   const [dbDropdownOpen, setDbDropdownOpen] = useState<boolean>(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [assignModalDb, setAssignModalDb] = useState<DbInfo | null>(null);
@@ -104,6 +106,13 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
   const [assignPassword, setAssignPassword] = useState<string>("");
   const [assignShowPw, setAssignShowPw] = useState<boolean>(false);
   const [assignOpenPma, setAssignOpenPma] = useState<boolean>(true);
+  const [renameDbTarget, setRenameDbTarget] = useState<string | null>(null);
+  const [renameDbValue, setRenameDbValue] = useState<string>("");
+  const [editUserTarget, setEditUserTarget] = useState<DbUserInfo | null>(null);
+  const [editUserName, setEditUserName] = useState<string>("");
+  const [editUserPassword, setEditUserPassword] = useState<string>("");
+  const [editUserShowPw, setEditUserShowPw] = useState<boolean>(false);
+  const [editUserDb, setEditUserDb] = useState<string>("*");
   const dbDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,6 +127,8 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
         if (!loading) {
           setConfirmAction(null);
           setAssignModalDb(null);
+          setRenameDbTarget(null);
+          setEditUserTarget(null);
         }
       }
     };
@@ -128,6 +139,67 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [loading]);
+
+  const openRenameDbModal = (dbName: string) => {
+    setRenameDbTarget(dbName);
+    setRenameDbValue(dbName);
+  };
+
+  const handleRenameDbSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameDbTarget || !renameDbValue.trim()) {
+      showToastMsg("Nama database baru wajib diisi.", "error");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await invoke<string>("db_rename_database", {
+        engine,
+        oldName: renameDbTarget,
+        newName: renameDbValue.trim(),
+      });
+      showToastMsg(res, "success");
+      setRenameDbTarget(null);
+      await fetchOverview(engine);
+    } catch (err) {
+      showToastMsg(formatFriendlyError(err), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openEditUserModal = (user: DbUserInfo) => {
+    setEditUserTarget(user);
+    setEditUserName(user.username);
+    setEditUserPassword("");
+    setEditUserShowPw(false);
+    setEditUserDb(user.assigned_db || "*");
+  };
+
+  const handleEditUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUserTarget || !editUserName.trim()) {
+      showToastMsg("Username wajib diisi.", "error");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await invoke<string>("db_update_user", {
+        engine,
+        oldUsername: editUserTarget.username,
+        newUsername: editUserName.trim(),
+        newPassword: editUserPassword,
+        targetDb: editUserDb === "*" ? null : editUserDb,
+      });
+      showToastMsg(res, "success");
+      setEditUserTarget(null);
+      await fetchOverview(engine);
+    } catch (err) {
+      showToastMsg(formatFriendlyError(err), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const openAssignModal = (db: DbInfo) => {
     setAssignModalDb(db);
@@ -212,6 +284,10 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
     e.preventDefault();
     if (!newUserName.trim()) {
       showToastMsg("Username database wajib diisi.", "error");
+      return;
+    }
+    if (engine === "mysql" && !newUserPassword) {
+      showToastMsg("Password user MySQL wajib diisi agar Auto-Login phpMyAdmin berfungsi.", "error");
       return;
     }
     setLoading(true);
@@ -348,16 +424,19 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
     }
   };
 
-  const handleCopyEnv = (db: DbInfo) => {
-    const envUser = engine === "mysql" ? db.assigned_user || "root" : "postgres";
-    const snippet =
-      engine === "mysql"
-        ? `DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=${db.name}\nDB_USERNAME=${envUser}\nDB_PASSWORD=`
-        : `DB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_PORT=5432\nDB_DATABASE=${db.name}\nDB_USERNAME=postgres\nDB_PASSWORD=`;
-    navigator.clipboard.writeText(snippet);
-    setCopiedDb(db.name);
-    showToastMsg(`Konfigurasi .env untuk '${db.name}' (user: ${envUser}) disalin.`, "success");
-    setTimeout(() => setCopiedDb(null), 1800);
+  const handleCopyEnv = async (db: DbInfo) => {
+    try {
+      const snippet = await invoke<string>("db_get_env_snippet", {
+        engine,
+        dbName: db.name,
+      });
+      await navigator.clipboard.writeText(snippet);
+      setCopiedDb(db.name);
+      showToastMsg(`Konfigurasi .env untuk '${db.name}' (termasuk password tersimpan) disalin.`, "success");
+      setTimeout(() => setCopiedDb(null), 1800);
+    } catch (err) {
+      showToastMsg(formatFriendlyError(err), "error");
+    }
   };
 
   const allDatabases = overview?.databases || [];
@@ -614,7 +693,7 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                       )}
                       <th className="py-2.5 px-2.5 w-[56px] text-right whitespace-nowrap">Tabel</th>
                       <th className="py-2.5 px-3 w-[92px] text-right whitespace-nowrap">Ukuran</th>
-                      <th className="py-2.5 pl-4 pr-4 w-[390px] text-right whitespace-nowrap">Aksi</th>
+                      <th className="py-2.5 pl-4 pr-4 w-[430px] text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -715,6 +794,15 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                             >
                               <Upload className="w-3 h-3 shrink-0" aria-hidden="true" />
                               <span className="whitespace-nowrap">Import</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openRenameDbModal(db.name)}
+                              className="p-1.5 bg-[#fffefb] hover:bg-[#fde047] text-[#09090b] border-2 border-[#09090b] shrink-0 cursor-pointer transition-colors"
+                              title={`Ubah nama database ${db.name}`}
+                              aria-label={`Ubah nama database ${db.name}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -871,21 +959,28 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#eae6df] border-b-2 border-[#09090b] text-[11px] font-black text-[#09090b]">
-                    <th className="py-2.5 px-4 whitespace-nowrap">Akun User</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap">Username</th>
+                    {engine === "mysql" && (
+                      <th className="py-2.5 px-3 whitespace-nowrap">Database</th>
+                    )}
                     <th className="py-2.5 px-3 w-28 whitespace-nowrap">Peran</th>
                     <th className="py-2.5 px-4 text-right whitespace-nowrap">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {overview.users.map((u, idx) => (
+                  {overview.users.map((u) => (
                     <tr
-                      key={`${u.username}@${u.host}-${idx}`}
+                      key={u.username}
                       className="border-b border-[#09090b]/15 last:border-b-0 hover:bg-[#f4f1ea]/70 transition-colors"
                     >
-                      <td className="py-2.5 px-4 text-xs font-mono whitespace-nowrap">
-                        <span className="font-black text-[#09090b]">{u.username}</span>
-                        <span className="text-[#52525b] font-semibold">@{u.host}</span>
+                      <td className="py-2.5 px-4 text-xs font-mono font-black text-[#09090b] whitespace-nowrap">
+                        {u.username}
                       </td>
+                      {engine === "mysql" && (
+                        <td className="py-2.5 px-3 text-xs font-mono font-semibold text-[#52525b] whitespace-nowrap">
+                          {u.is_admin ? "Semua (*)" : u.assigned_db || "—"}
+                        </td>
+                      )}
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         {u.is_admin ? (
                           <span className="text-[11px] font-black px-2 py-0.5 bg-[#fef08a] border border-[#09090b] text-[#713f12] inline-flex items-center gap-1 whitespace-nowrap">
@@ -904,7 +999,7 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                             <button
                               type="button"
                               onClick={() => handleOpenPmaSso(u.username)}
-                              className="py-1.5 px-2.5 bg-[#bbf7d0] hover:bg-[#86efac] text-[#14532d] border-2 border-[#09090b] text-[11px] font-black inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                              className="py-1.5 px-2.5 bg-[#bbf7d0] hover:bg-[#86efac] text-[#14532d] border-2 border-[#09090b] text-[11px] font-black inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                               title={`Masuk langsung ke phpMyAdmin sebagai '${u.username}' tanpa password`}
                             >
                               <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -912,21 +1007,33 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                             </button>
                           )}
                           {!u.is_admin && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmAction({
-                                  type: "user",
-                                  username: u.username,
-                                  host: u.host,
-                                })
-                              }
-                              className="p-1.5 bg-[#fffefb] hover:bg-[#fecaca] text-[#7f1d1d] border-2 border-[#09090b] cursor-pointer transition-colors"
-                              title={`Hapus user ${u.username}@${u.host}`}
-                              aria-label={`Hapus user ${u.username}@${u.host}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditUserModal(u)}
+                                className="py-1.5 px-2.5 bg-[#ffffff] hover:bg-[#fde047] text-[#09090b] border-2 border-[#09090b] text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                title={`Edit user atau ganti password '${u.username}'`}
+                                aria-label={`Edit user ${u.username}`}
+                              >
+                                <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>Edit / Password</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: "user",
+                                    username: u.username,
+                                    host: "",
+                                  })
+                                }
+                                className="p-1.5 bg-[#fffefb] hover:bg-[#fecaca] text-[#7f1d1d] border-2 border-[#09090b] shrink-0 cursor-pointer transition-colors"
+                                title={`Hapus user ${u.username} dari semua host`}
+                                aria-label={`Hapus user ${u.username}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -1138,6 +1245,221 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
         </div>
       )}
 
+      {/* THEMED RENAME DATABASE MODAL */}
+      {renameDbTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-[#09090b]/50 flex items-center justify-center p-4"
+          onClick={() => !loading && setRenameDbTarget(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-db-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleRenameDbSubmit}
+            className="bg-[#ffffff] border-3 border-[#09090b] shadow-[6px_6px_0px_0px_#09090b] max-w-md w-full p-5 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-[#fde047] border-2 border-[#09090b] text-[#09090b] shrink-0">
+                  <Pencil className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="rename-db-title" className="text-base font-black text-[#09090b]">
+                    Ubah Nama Database
+                  </h3>
+                  <p className="text-[11px] font-mono font-bold text-[#52525b]">
+                    Saat ini: {renameDbTarget}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setRenameDbTarget(null)}
+                aria-label="Tutup dialog ubah nama database"
+                className="p-1 bg-[#eae6df] hover:bg-[#fde047] border-2 border-[#09090b] cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <X className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-black text-[#09090b] block">
+                Nama Database Baru
+              </label>
+              <input
+                type="text"
+                aria-label="Nama database baru"
+                value={renameDbValue}
+                onChange={(e) => setRenameDbValue(e.target.value)}
+                className="w-full bg-[#fffefb] border-2 border-[#09090b] px-3 py-2 text-xs font-mono font-bold text-[#09090b]"
+                required
+              />
+              {engine === "mysql" && (
+                <p className="text-[11px] text-[#52525b] font-medium leading-relaxed">
+                  Envku menyalin seluruh tabel &amp; data ke database baru terlebih dahulu sebelum menghapus database lama.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setRenameDbTarget(null)}
+                className="py-2 px-4 bg-[#ffffff] hover:bg-[#eae6df] text-[#09090b] border-2 border-[#09090b] text-xs font-black whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="py-2 px-4 bg-[#fde047] hover:bg-[#fef08a] text-[#09090b] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] text-xs font-black inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />}
+                <span>{loading ? "Memproses..." : "Simpan Nama"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* THEMED EDIT USER / CHANGE PASSWORD MODAL */}
+      {editUserTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-[#09090b]/50 flex items-center justify-center p-4"
+          onClick={() => !loading && setEditUserTarget(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-user-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleEditUserSubmit}
+            className="bg-[#ffffff] border-3 border-[#09090b] shadow-[6px_6px_0px_0px_#09090b] max-w-md w-full p-5 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-[#fde047] border-2 border-[#09090b] text-[#09090b] shrink-0">
+                  <KeyRound className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="edit-user-title" className="text-base font-black text-[#09090b]">
+                    Edit User &amp; Password
+                  </h3>
+                  <p className="text-[11px] font-mono font-bold text-[#52525b]">
+                    {editUserTarget.username}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setEditUserTarget(null)}
+                aria-label="Tutup dialog edit user"
+                className="p-1 bg-[#eae6df] hover:bg-[#fde047] border-2 border-[#09090b] cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <X className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-[#09090b] block">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  aria-label="Username baru"
+                  value={editUserName}
+                  onChange={(e) => setEditUserName(e.target.value)}
+                  className="w-full bg-[#fffefb] border-2 border-[#09090b] px-3 py-2 text-xs font-mono font-bold text-[#09090b]"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-[#09090b] block">
+                  Password Baru {editUserTarget.has_saved_password && <span className="font-normal text-[#52525b]">(kosongkan bila tidak diganti)</span>}
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <input
+                      type={editUserShowPw ? "text" : "password"}
+                      aria-label="Password baru user database"
+                      placeholder="Masukkan password baru..."
+                      value={editUserPassword}
+                      onChange={(e) => setEditUserPassword(e.target.value)}
+                      className="w-full bg-[#fffefb] border-2 border-[#09090b] pl-3 pr-9 py-2 text-xs font-mono font-bold text-[#09090b]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditUserShowPw((v) => !v)}
+                      aria-label={editUserShowPw ? "Sembunyikan password" : "Tampilkan password"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#52525b] hover:text-[#09090b] cursor-pointer"
+                    >
+                      {editUserShowPw ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditUserPassword(makeRandomPassword(16))}
+                    className="py-2 px-3 bg-[#eae6df] hover:bg-[#fde047] text-[#09090b] border-2 border-[#09090b] text-xs font-black whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    Acak
+                  </button>
+                </div>
+              </div>
+
+              {engine === "mysql" && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-black text-[#09090b] block">
+                    Hak Akses Database
+                  </label>
+                  <select
+                    aria-label="Hak akses database user"
+                    value={editUserDb}
+                    onChange={(e) => setEditUserDb(e.target.value)}
+                    className="w-full bg-[#fffefb] border-2 border-[#09090b] px-3 py-2 text-xs font-mono font-bold text-[#09090b] cursor-pointer"
+                  >
+                    <option value="*">Semua Database (*)</option>
+                    {userDatabases.map((d) => (
+                      <option key={d.name} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setEditUserTarget(null)}
+                className="py-2 px-4 bg-[#ffffff] hover:bg-[#eae6df] text-[#09090b] border-2 border-[#09090b] text-xs font-black whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="py-2 px-4 bg-[#fde047] hover:bg-[#fef08a] text-[#09090b] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] text-xs font-black inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />}
+                <span>{loading ? "Menyimpan..." : "Simpan Perubahan"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* THEMED CONFIRMATION MODAL */}
       {confirmAction && (
         <div
@@ -1180,14 +1502,14 @@ export default function DatabaseManagerTab({ showToastMsg }: DatabaseManagerTabP
                 {confirmAction.type === "database"
                   ? "Database berikut akan dihapus permanen beserta seluruh tabel dan datanya:"
                   : confirmAction.type === "user"
-                    ? "Akun user database berikut akan dihapus dari server beserta hak aksesnya:"
+                    ? "Akun user database berikut akan dihapus dari semua host (localhost, 127.0.0.1, %):"
                     : `Password untuk akun administrator '${adminLabel}' di ${engineLabel} akan dikosongkan untuk mode lokal.`}
               </p>
               {confirmAction.type !== "reset-admin-password" && (
                 <div className="px-3 py-2 bg-[#fef2f2] border-2 border-[#09090b] font-mono font-black text-[#7f1d1d] break-all">
                   {confirmAction.type === "database"
                     ? confirmAction.name
-                    : `${confirmAction.username}@${confirmAction.host}`}
+                    : confirmAction.username}
                 </div>
               )}
               <p className="text-[11px] text-[#52525b] font-semibold">

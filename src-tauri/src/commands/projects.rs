@@ -189,7 +189,69 @@ pub async fn create_laravel_project(
     handle_stdout.join().ok();
     handle_stderr.join().ok();
 
-    if !status.success() {
+    let mut succeeded = status.success();
+
+    // Auto-retry composer install jika gagal sementara karena curl error 56 / bad record mac / Permission denied (antivirus lock)
+    if !succeeded && project_dir.join("composer.lock").exists() {
+        for attempt in 1..=2 {
+            let _ = app.emit(
+                "laravel_creation_log",
+                format!(
+                    "\n⚠️ Unduhan sempat terputus (curl/permission lock). Mencoba melanjutkan otomatis (percobaan {}/2)...",
+                    attempt
+                ),
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+
+            let mut retry_cmd = build_fast_php_command(&php_exe, &project_dir);
+            retry_cmd
+                .args(&[
+                    "-d",
+                    "opcache.enable_cli=1",
+                    composer_phar.to_string_lossy().as_ref(),
+                    "install",
+                    "--prefer-dist",
+                    "--no-interaction",
+                    "--no-ansi",
+                ])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+
+            if let Ok(mut retry_child) = retry_cmd.spawn() {
+                let r_out = retry_child.stdout.take();
+                let r_err = retry_child.stderr.take();
+                let a_out = app.clone();
+                let h_out = std::thread::spawn(move || {
+                    if let Some(out) = r_out {
+                        for line in BufReader::new(out).lines().flatten() {
+                            let _ = a_out.emit("laravel_creation_log", line);
+                        }
+                    }
+                });
+                let a_err = app.clone();
+                let h_err = std::thread::spawn(move || {
+                    if let Some(err) = r_err {
+                        for line in BufReader::new(err).lines().flatten() {
+                            let _ = a_err.emit("laravel_creation_log", line);
+                        }
+                    }
+                });
+                if let Ok(r_status) = retry_child.wait() {
+                    h_out.join().ok();
+                    h_err.join().ok();
+                    if r_status.success() {
+                        succeeded = true;
+                        break;
+                    }
+                } else {
+                    h_out.join().ok();
+                    h_err.join().ok();
+                }
+            }
+        }
+    }
+
+    if !succeeded {
         let _ = app.emit("laravel_creation_log", "\n❌ ERROR: Composer gagal mengunduh atau mengonfigurasi proyek Laravel.".to_string());
         return Err(format!("Gagal membuat proyek Laravel {}. Silakan periksa rincian log terminal di atas.", clean_name));
     }
@@ -201,45 +263,9 @@ pub async fn create_laravel_project(
     let doc_root = project_dir.join("public").to_string_lossy().to_string();
     add_project(domain.clone(), doc_root, false, None, enable_ssl, Some(selected_ver.clone()))?;
 
-    // Optimasi autoload classmap Composer (-o --no-scripts) agar tidak menjalankan ulang package:discover
-    let _ = app.emit("laravel_creation_log", "⚡ Mengoptimalkan classmap autoload Composer (dump-autoload -o --no-scripts)...".to_string());
-    let dump_start = std::time::Instant::now();
-    let dump_result = {
-        let php_for_dump = php_exe.clone();
-        let phar_for_dump = composer_phar.clone();
-        let dir_for_dump = project_dir.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut dump_cmd = build_fast_php_command(&php_for_dump, &dir_for_dump);
-            dump_cmd
-                .args(&[
-                    "-d",
-                    "opcache.enable_cli=1",
-                    phar_for_dump.to_string_lossy().as_ref(),
-                    "dump-autoload",
-                    "-o",
-                    "--no-scripts",
-                    "--no-interaction",
-                    "--no-ansi",
-                ])
-                .output()
-        })
-        .await
-    };
-    let dump_elapsed = dump_start.elapsed().as_secs_f32();
-    match dump_result {
-        Ok(Ok(out)) if out.status.success() => {
-            let _ = app.emit(
-                "laravel_creation_log",
-                format!("✅ Autoload classmap selesai dalam {:.2}s!", dump_elapsed),
-            );
-        }
-        _ => {
-            let _ = app.emit(
-                "laravel_creation_log",
-                format!("⚠️ Optimasi autoload selesai dengan peringatan ({:.2}s).", dump_elapsed),
-            );
-        }
-    }
+    // Catatan: composer create-project sudah menghasilkan autoload di akhir instalasi,
+    // sehingga kita tidak menjalankan ulang dump-autoload -o agar tidak memindai ulang ribuan file vendor.
+    // Pengguna tetap bisa menjalankan classmap penuh (-o) kapan saja lewat tombol "Optimalkan".
 
     // Jalankan php artisan optimize awal
     let artisan_file = project_dir.join("artisan");

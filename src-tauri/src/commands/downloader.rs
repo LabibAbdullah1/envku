@@ -723,9 +723,12 @@ default_authentication_plugin=mysql_native_password
                     let pma_config = r#"<?php
 // Suppress PHP 8.4+ deprecation warnings to preserve header and session integrity
 @ini_set('display_errors', '0');
-error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE);
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED & ~E_NOTICE);
 
 $cfg['blowfish_secret'] = 'envku_orchestrator_secret_32_cha';
+$cfg['ZeroConf'] = false;
+$cfg['NavigationDisplayServers'] = false;
+
 $i = 0;
 $i++;
 $cfg['Servers'][$i]['auth_type'] = 'cookie';
@@ -735,26 +738,19 @@ $cfg['Servers'][$i]['AllowNoPassword'] = true;
 $cfg['UploadDir'] = '';
 $cfg['SaveDir'] = '';
 
-// phpMyAdmin configuration storage settings
-$cfg['Servers'][$i]['pmadb'] = 'phpmyadmin';
-$cfg['Servers'][$i]['bookmarktable'] = 'pma__bookmark';
-$cfg['Servers'][$i]['relation'] = 'pma__relation';
-$cfg['Servers'][$i]['table_info'] = 'pma__table_info';
-$cfg['Servers'][$i]['table_coords'] = 'pma__table_coords';
-$cfg['Servers'][$i]['pdf_pages'] = 'pma__pdf_pages';
-$cfg['Servers'][$i]['schema_graphs'] = 'pma__schema_graphs';
-$cfg['Servers'][$i]['displaywidth'] = 'pma__displaywidth';
-$cfg['Servers'][$i]['tracking'] = 'pma__tracking';
-$cfg['Servers'][$i]['userconfig'] = 'pma__userconfig';
-$cfg['Servers'][$i]['recent'] = 'pma__recent';
-$cfg['Servers'][$i]['favorite'] = 'pma__favorite';
-$cfg['Servers'][$i]['users'] = 'pma__users';
-$cfg['Servers'][$i]['usergroups'] = 'pma__usergroups';
-$cfg['Servers'][$i]['navigationhiding'] = 'pma__navigationhiding';
-$cfg['Servers'][$i]['savedsearches'] = 'pma__savedsearches';
-$cfg['Servers'][$i]['central_columns'] = 'pma__central_columns';
-$cfg['Servers'][$i]['designer_settings'] = 'pma__designer_settings';
-$cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
+// Nonaktifkan pmadb/tracking karena tidak ada controluser (hindari error #1142 pma__tracking)
+$cfg['Servers'][$i]['pmadb'] = '';
+$cfg['Servers'][$i]['tracking'] = '';
+
+// Envku 1-Click SSO Server (Signon) - tanpa pmadb/tracking agar user 1 DB tidak kena error #1142
+$cfg['Servers'][2]['auth_type'] = 'signon';
+$cfg['Servers'][2]['SignonSession'] = 'EnvkuPmaSSO';
+$cfg['Servers'][2]['SignonURL'] = 'index.php?server=1';
+$cfg['Servers'][2]['SignonCookieParams'] = ['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax'];
+$cfg['Servers'][2]['host'] = '127.0.0.1';
+$cfg['Servers'][2]['AllowNoPassword'] = true;
+$cfg['Servers'][2]['pmadb'] = '';
+$cfg['Servers'][2]['tracking'] = '';
 "#;
                     let _ = fs::write(config_path, pma_config);
                 }
@@ -1366,9 +1362,12 @@ dir /var/lib/redis
                         let pma_config = r#"<?php
 // Suppress PHP 8.4+ deprecation warnings to preserve header and session integrity
 @ini_set('display_errors', '0');
-error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE);
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED & ~E_NOTICE);
 
 $cfg['blowfish_secret'] = 'envku_orchestrator_secret_32_cha';
+$cfg['ZeroConf'] = false;
+$cfg['NavigationDisplayServers'] = false;
+
 $i = 0;
 $i++;
 $cfg['Servers'][$i]['auth_type'] = 'cookie';
@@ -1378,25 +1377,18 @@ $cfg['Servers'][$i]['AllowNoPassword'] = true;
 $cfg['UploadDir'] = '';
 $cfg['SaveDir'] = '';
 $cfg['TempDir'] = __DIR__ . '/tmp';
-$cfg['Servers'][$i]['pmadb'] = 'phpmyadmin';
-$cfg['Servers'][$i]['bookmarktable'] = 'pma__bookmark';
-$cfg['Servers'][$i]['relation'] = 'pma__relation';
-$cfg['Servers'][$i]['table_info'] = 'pma__table_info';
-$cfg['Servers'][$i]['table_coords'] = 'pma__table_coords';
-$cfg['Servers'][$i]['pdf_pages'] = 'pma__pdf_pages';
-$cfg['Servers'][$i]['schema_graphs'] = 'pma__schema_graphs';
-$cfg['Servers'][$i]['displaywidth'] = 'pma__displaywidth';
-$cfg['Servers'][$i]['tracking'] = 'pma__tracking';
-$cfg['Servers'][$i]['userconfig'] = 'pma__userconfig';
-$cfg['Servers'][$i]['recent'] = 'pma__recent';
-$cfg['Servers'][$i]['favorite'] = 'pma__favorite';
-$cfg['Servers'][$i]['users'] = 'pma__users';
-$cfg['Servers'][$i]['usergroups'] = 'pma__usergroups';
-$cfg['Servers'][$i]['navigationhiding'] = 'pma__navigationhiding';
-$cfg['Servers'][$i]['savedsearches'] = 'pma__savedsearches';
-$cfg['Servers'][$i]['central_columns'] = 'pma__central_columns';
-$cfg['Servers'][$i]['designer_settings'] = 'pma__designer_settings';
-$cfg['Servers'][$i]['export_templates'] = 'pma__export_templates';
+$cfg['Servers'][$i]['pmadb'] = '';
+$cfg['Servers'][$i]['tracking'] = '';
+
+// Envku 1-Click SSO Server (Signon) - tanpa pmadb/tracking agar user 1 DB tidak kena error #1142
+$cfg['Servers'][2]['auth_type'] = 'signon';
+$cfg['Servers'][2]['SignonSession'] = 'EnvkuPmaSSO';
+$cfg['Servers'][2]['SignonURL'] = 'index.php?server=1';
+$cfg['Servers'][2]['SignonCookieParams'] = ['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax'];
+$cfg['Servers'][2]['host'] = '127.0.0.1';
+$cfg['Servers'][2]['AllowNoPassword'] = true;
+$cfg['Servers'][2]['pmadb'] = '';
+$cfg['Servers'][2]['tracking'] = '';
 "#;
                         if fs::write(&config_path, pma_config).is_err() {
                             let temp_cfg = server_dir.join("temp").join("pma_config.inc.php");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { check } from "@tauri-apps/plugin-updater";
@@ -10,6 +10,7 @@ import packageJson from "../package.json";
 
 // Subcomponents
 import Sidebar from "./components/Sidebar";
+import TitleBar from "./components/TitleBar";
 import Splashscreen from "./components/Splashscreen";
 import Toast from "./components/Toast";
 import DashboardTab from "./components/DashboardTab";
@@ -46,6 +47,13 @@ export default function App() {
 
   // Navigation
   const [activeTab, setActiveTab] = useState<"dashboard" | "downloader" | "services" | "ports" | "database" | "wizard" | "php" | "node" | "support">("dashboard");
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   // Theme state
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -598,13 +606,16 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-screen w-screen flex bg-grid-glow overflow-hidden select-none font-sans">
-      
-      {/* Sidebar Navigation */}
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} theme={theme} setTheme={setTheme} />
+    <div className="relative h-screen w-screen flex flex-col bg-grid-glow overflow-hidden select-none font-sans">
+      {/* Integrated Custom Title Bar */}
+      <TitleBar />
 
-      {/* Main View Area */}
-      <main className="flex-1 bg-transparent p-8 overflow-y-auto flex flex-col justify-between relative z-10">
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Sidebar Navigation */}
+        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} theme={theme} setTheme={setTheme} />
+
+        {/* Main View Area */}
+        <main ref={mainRef} className="flex-1 bg-transparent p-8 overflow-y-auto flex flex-col justify-between relative z-10">
         
         {/* Content View Container */}
         <div className="flex-1 max-w-6xl w-full mx-auto space-y-8">
@@ -720,6 +731,7 @@ export default function App() {
           <span>v{packageJson.version}</span>
         </footer>
       </main>
+      </div>
 
       {/* Global Toast Notification */}
       <Toast toast={toast} onClose={() => setToast(prev => ({ ...prev, show: false }))} />

@@ -1,11 +1,11 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "notes": "",
-  "pub_date": "2026-12-19T10:53:08.344Z",
+  "pub_date": "2026-12-19T13:46:15.083Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://envku.subly.my.id/downloads/Envku_1.6.0_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3MEkveUdkSmNlRTRWRjE0VWlaR3F5QUk5aUxpbnJyK2xTeEdtMnRoK1h5NjR5aFZpa0dSV2szSTFXT1lqeExmdDhpaG1BWTVNL0dhdFZTY056U1Z0aXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Njc3NTg3CWZpbGU6RW52a3VfMS42LjBfeDY0LXNldHVwLmV4ZQozeHAxaFlyWFBDWXhSK0tndUxoNUwyVExRWExicHFuVDV1UkVwNjd0RlVwME45OTZzRkVXMnU0M2FVak02QlBtMHJnRkk0cGorQUlYS1A0T2tvaFBCZz09Cg=="
+      "url": "https://envku.subly.my.id/downloads/Envku_1.6.1_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZTdGbUNpVmx3MEhUTGlOUUNPY2dQSS96R2pyU0tDY01KcDVOQ0NnTjIySFFwcWZEYUg0WGlZU1BPMGd5SmdXaGlSS0loeHpmQkJTVHZTQ05UV2FJbWNlZnRwa0ZVWFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Njg3OTczCWZpbGU6RW52a3VfMS42LjFfeDY0LXNldHVwLmV4ZQowdVh6Snc3dTBtczRLY2dCakk0a1lHQUt0UTRUSlk0M2dwN0JDK0xoSWhvM0hwUkExRldCR3ZOSmxMYnZSSzVaVWQ5akozYkdVdE1TUGxTZGZBRUtDQT09Cg=="
     }
   }
 }
