@@ -18,7 +18,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
             _ => "8.2",
         };
         let required_extensions = [
-            "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "zip", "opcache"
+            "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "pdo_sqlite", "sqlite3", "zip", "opcache"
         ];
         let mod_list = required_extensions.join(" ");
         let cmd_str = format!("phpenmod -v {} {} || true", php_version_dot, mod_list);
@@ -93,7 +93,7 @@ pub fn configure_php_ini_for_version(server_dir: &std::path::Path, version_id: &
 
     // 3. Aktifkan modul-modul esensial untuk phpMyAdmin dan Laravel
     let required_extensions = [
-        "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "zip"
+        "curl", "fileinfo", "gd", "intl", "mbstring", "mysqli", "openssl", "pdo_mysql", "pdo_pgsql", "pgsql", "pdo_sqlite", "sqlite3", "zip"
     ];
     for ext in required_extensions {
         let is_already_active = content.lines().any(|l| {
@@ -396,6 +396,7 @@ PHPIniDir "{}/{}"
         let _ = crate::execute_elevated_command(&["sh", "-c", &cmd_str]);
     }
 
+    let _ = crate::platform::env_path::ensure_php_shim();
     Ok(format!("Berhasil beralih ke PHP {}. Apache di-restart dan PATH diperbarui.", version_id.to_uppercase()))
 }
 

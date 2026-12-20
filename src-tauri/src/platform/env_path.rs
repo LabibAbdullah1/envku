@@ -39,15 +39,153 @@ pub fn get_server_dir_path() -> PathBuf {
     }
 }
 
+/// Membuat smart shim `php.bat` & `composer.bat` (Windows) atau `php` & `composer` (Linux)
+/// yang otomatis membaca file `.envku-php` / `.php-version` dari folder aktif ke atas.
+pub fn ensure_php_shim() -> Result<(), String> {
+    let server_dir = get_server_dir_path();
+    let bin_dir = server_dir.join("bin");
+    std::fs::create_dir_all(&bin_dir)
+        .map_err(|e| format!("Gagal membuat folder bin shim ({}): {}", bin_dir.display(), e))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let server_str = server_dir.to_string_lossy().to_string();
+        let active_php = crate::commands::php::get_active_php_version().unwrap_or_default();
+        let global_php_line = if !active_php.is_empty() && active_php != "unknown" {
+            format!(
+                "if exist \"{}\\php.exe\" set \"TARGET_PHP={}\\php.exe\"",
+                server_dir.join(&active_php).display(),
+                server_dir.join(&active_php).display()
+            )
+        } else {
+            String::new()
+        };
+
+        let php_bat = format!(
+r#"@echo off
+setlocal enabledelayedexpansion
+set "DIR=%CD%"
+set "TARGET_PHP="
+
+:find_marker
+if exist "!DIR!\.envku-php" (
+  set /p RAW_VER=<"!DIR!\.envku-php"
+  goto resolve_ver
+)
+if exist "!DIR!\.php-version" (
+  set /p RAW_VER=<"!DIR!\.php-version"
+  goto resolve_ver
+)
+for %%I in ("!DIR!\..") do set "PARENT=%%~fI"
+if /I "!PARENT!"=="!DIR!" goto use_global
+set "DIR=!PARENT!"
+goto find_marker
+
+:resolve_ver
+set "RAW_VER=!RAW_VER: =!"
+set "RAW_VER=!RAW_VER:.=!"
+if /I "!RAW_VER:~0,3!"=="php" (
+  set "VER_DIR=!RAW_VER!"
+) else (
+  set "VER_DIR=php!RAW_VER!"
+)
+if exist "{server}\!VER_DIR!\php.exe" (
+  set "TARGET_PHP={server}\!VER_DIR!\php.exe"
+  goto run_php
+)
+
+:use_global
+{global_line}
+if not defined TARGET_PHP (
+  for %%V in (php85 php84 php83 php82 php86) do (
+    if not defined TARGET_PHP (
+      if exist "{server}\%%V\php.exe" set "TARGET_PHP={server}\%%V\php.exe"
+    )
+  )
+)
+
+:run_php
+if not defined TARGET_PHP (
+  echo [Envku] Biner PHP tidak ditemukan di {server}
+  exit /b 1
+)
+endlocal & "%TARGET_PHP%" %*
+"#,
+            server = server_str,
+            global_line = global_php_line
+        );
+
+        let composer_bat = format!(
+            "@echo off\r\n\"%~dp0php.bat\" \"{}\\composer\\composer.phar\" %*\r\n",
+            server_str
+        );
+
+        std::fs::write(bin_dir.join("php.bat"), php_bat)
+            .map_err(|e| format!("Gagal menulis php.bat: {}", e))?;
+        std::fs::write(bin_dir.join("composer.bat"), composer_bat)
+            .map_err(|e| format!("Gagal menulis composer.bat: {}", e))?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let server_str = server_dir.to_string_lossy().to_string();
+        let php_sh = format!(
+r#"#!/usr/bin/env bash
+DIR="$PWD"
+TARGET_PHP=""
+while [ "$DIR" != "/" ]; do
+  for MARKER in "$DIR/.envku-php" "$DIR/.php-version"; do
+    if [ -f "$MARKER" ]; then
+      RAW_VER="$(tr -d ' \r\n\t' < "$MARKER" | tr -d '.')"
+      case "$RAW_VER" in
+        php*) VER_DIR="$RAW_VER" ;;
+        *) VER_DIR="php$RAW_VER" ;;
+      esac
+      if [ -x "{server}/$VER_DIR/bin/php" ]; then
+        TARGET_PHP="{server}/$VER_DIR/bin/php"
+        break 2
+      fi
+    fi
+  done
+  DIR="$(dirname "$DIR")"
+done
+if [ -z "$TARGET_PHP" ]; then
+  TARGET_PHP="$(command -v php || true)"
+fi
+exec "$TARGET_PHP" "$@"
+"#,
+            server = server_str
+        );
+        let php_path = bin_dir.join("php");
+        std::fs::write(&php_path, php_sh)
+            .map_err(|e| format!("Gagal menulis php shim: {}", e))?;
+        if let Ok(meta) = std::fs::metadata(&php_path) {
+            let mut perms = meta.permissions();
+            perms.set_mode(0o755);
+            let _ = std::fs::set_permissions(&php_path, perms);
+        }
+        Ok(())
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        Ok(())
+    }
+}
+
 /// Menambahkan daftar path folder biner ke system PATH.
 pub fn register_system_paths() -> Result<(), String> {
     let server_dir = get_server_dir_path();
+    let _ = ensure_php_shim();
 
     #[cfg(target_os = "windows")]
     {
         use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS, KEY_READ};
         use winreg::RegKey;
 
+        let bin_shim_path = server_dir.join("bin");
         let apache_bin_path = server_dir.join("Apache24").join("bin");
         let composer_path = server_dir.join("composer");
         let mysql_bin_path = server_dir.join("mysql").join("bin");
@@ -55,6 +193,9 @@ pub fn register_system_paths() -> Result<(), String> {
         let redis_path = server_dir.join("redis");
 
         let mut paths_to_add = Vec::new();
+        if bin_shim_path.exists() {
+            paths_to_add.push(bin_shim_path.to_string_lossy().to_string());
+        }
         if apache_bin_path.exists() {
             paths_to_add.push(apache_bin_path.to_string_lossy().to_string());
         }
@@ -86,11 +227,25 @@ pub fn register_system_paths() -> Result<(), String> {
         let mut updated_paths = existing_paths.clone();
         let mut changed = false;
 
+        let bin_lower = bin_shim_path.to_string_lossy().to_lowercase();
         for path in paths_to_add {
             let path_lower = path.to_lowercase();
-            let already_exists = existing_paths.iter().any(|p| p.to_lowercase() == path_lower);
+            let already_exists = updated_paths.iter().any(|p| p.to_lowercase() == path_lower);
             if !already_exists {
-                updated_paths.push(path);
+                if path_lower == bin_lower {
+                    // Letakkan C:\server\bin PALING DEPAN agar shim per-folder mengoverride PHP global
+                    updated_paths.insert(0, path);
+                } else {
+                    updated_paths.push(path);
+                }
+                changed = true;
+            }
+        }
+        // Pastikan C:\server\bin selalu berada sebelum folder C:\server\phpXX
+        if let Some(bin_idx) = updated_paths.iter().position(|p| p.to_lowercase() == bin_lower) {
+            if bin_idx > 0 {
+                let entry = updated_paths.remove(bin_idx);
+                updated_paths.insert(0, entry);
                 changed = true;
             }
         }

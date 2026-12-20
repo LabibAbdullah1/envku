@@ -10,6 +10,7 @@ interface VirtualHostInfo {
   is_node: boolean;
   node_port: number | null;
   has_ssl: boolean;
+  php_version?: string | null;
 }
 
 interface ProjectWizardTabProps {
@@ -66,6 +67,7 @@ export default function ProjectWizardTab({
   });
 
   const [selectedPhpVersion, setSelectedPhpVersion] = useState<string>("");
+  const [registerPhpVersion, setRegisterPhpVersion] = useState<string>("");
 
   useEffect(() => {
     if (!selectedPhpVersion) {
@@ -132,6 +134,7 @@ export default function ProjectWizardTab({
     setIsNodeProject(vh.is_node);
     setNodePort(vh.node_port || 3000);
     setEnableSsl(vh.has_ssl);
+    setRegisterPhpVersion(vh.php_version || "");
     setEditingDomain(vh.domain);
 
     const isLaravel = !vh.is_node && (vh.document_root.toLowerCase().endsWith("/public") || vh.document_root.toLowerCase().endsWith("\\public"));
@@ -143,7 +146,12 @@ export default function ProjectWizardTab({
       setProjectType("php");
     }
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const mainContainer = document.querySelector("main");
+    if (mainContainer) {
+      mainContainer.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const handleCancelEdit = () => {
@@ -155,6 +163,7 @@ export default function ProjectWizardTab({
     setIsNodeProject(false);
     setNodePort(3000);
     setEnableSsl(false);
+    setRegisterPhpVersion("");
     setEditingDomain(null);
   };
 
@@ -233,7 +242,8 @@ export default function ProjectWizardTab({
           documentRoot: finalDocRoot,
           isNode: isNodeProject,
           nodePort: isNodeProject ? nodePort : null,
-          enableSsl: enableSsl
+          enableSsl: enableSsl,
+          phpVersion: !isNodeProject && registerPhpVersion ? registerPhpVersion : null,
         });
         showToastMsg(res, "success");
         handleCancelEdit();
@@ -243,13 +253,15 @@ export default function ProjectWizardTab({
           documentRoot: finalDocRoot,
           isNode: isNodeProject,
           nodePort: isNodeProject ? nodePort : null,
-          enableSsl: enableSsl
+          enableSsl: enableSsl,
+          phpVersion: !isNodeProject && registerPhpVersion ? registerPhpVersion : null,
         });
         showToastMsg(res, "success");
         setProjectName("");
         setProjectDomain("");
         setProjectPath("");
         setEnableSsl(false);
+        setRegisterPhpVersion("");
       }
       fetchVirtualHosts();
     } catch (err) {
@@ -431,6 +443,46 @@ export default function ProjectWizardTab({
                 </button>
               </div>
             </div>
+
+            {/* Isolated PHP version selector for Register & Edit modes */}
+            {!isNodeProject && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-black text-[#09090b] uppercase tracking-widest block">
+                    Versi PHP Terisolasi (Web &amp; Terminal Folder)
+                  </label>
+                  {activePhpVersion && activePhpVersion !== "unknown" && (
+                    <span className="text-[10px] font-bold text-[#52525b] bg-[#f4f4f5] px-2 py-0.5 border border-[#09090b]">
+                      Global: {activePhpVersion.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <select
+                  aria-label="Versi PHP terisolasi untuk folder proyek"
+                  value={registerPhpVersion}
+                  onChange={(e) => setRegisterPhpVersion(e.target.value)}
+                  className="w-full bg-[#ffffff] border-2.5 border-[#09090b] shadow-[3px_3px_0px_0px_#09090b] px-4 py-2.5 text-xs font-bold text-[#18181b] cursor-pointer"
+                >
+                  <option value="">
+                    Ikuti PHP Global{activePhpVersion && activePhpVersion !== "unknown" ? ` (${activePhpVersion.toUpperCase()})` : ""}
+                  </option>
+                  {installedPhpVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                  {registerPhpVersion &&
+                    !installedPhpVersions.some((v) => v.id === registerPhpVersion) && (
+                      <option value={registerPhpVersion}>
+                        {registerPhpVersion.toUpperCase()} (Saat Ini)
+                      </option>
+                    )}
+                </select>
+                <p className="text-[11px] text-[#52525b] font-medium leading-relaxed">
+                  Envku akan mengonfigurasi VirtualHost Apache (<code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">php-cgi</code>) sekaligus menulis file <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">.envku-php</code> di folder proyek agar <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">php</code> &amp; <code className="font-mono bg-[#f4f4f5] px-1 py-0.5 border border-[#09090b] text-[#09090b]">composer</code> di terminal otomatis mengikuti versi ini.
+                </p>
+              </div>
+            )}
 
             {/* Node Proxy settings option */}
             {isNodeProject && (
@@ -735,15 +787,22 @@ export default function ProjectWizardTab({
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className={`text-[10px] font-black px-2 py-0.5 border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] font-mono ${
-                        vh.is_node 
-                          ? "bg-[#bbf7d0] text-[#14532d]" 
-                          : isLaravelHost 
-                            ? "bg-[#fecaca] text-[#7f1d1d]" 
-                            : "bg-[#7dd3fc] text-[#09090b]"
-                      }`}>
-                        {vh.is_node ? `NODE (PORT ${vh.node_port})` : isLaravelHost ? "LARAVEL" : "PHP / STATIC"}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-[10px] font-black px-2 py-0.5 border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] font-mono ${
+                          vh.is_node 
+                            ? "bg-[#bbf7d0] text-[#14532d]" 
+                            : isLaravelHost 
+                              ? "bg-[#fecaca] text-[#7f1d1d]" 
+                              : "bg-[#7dd3fc] text-[#09090b]"
+                        }`}>
+                          {vh.is_node ? `NODE (PORT ${vh.node_port})` : isLaravelHost ? "LARAVEL" : "PHP / STATIC"}
+                        </span>
+                        {!vh.is_node && vh.php_version && (
+                          <span className="text-[10px] font-black px-2 py-0.5 bg-[#fef08a] text-[#713f12] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] font-mono">
+                            {vh.php_version.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
                       {vh.has_ssl && (
                         <span className="text-[10px] font-black px-2 py-0.5 bg-[#bbf7d0] text-[#14532d] border-2 border-[#09090b] shadow-[2px_2px_0px_0px_#09090b] font-mono flex items-center gap-1">
                           <Lock className="w-3 h-3" aria-hidden="true" /> SSL

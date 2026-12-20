@@ -528,6 +528,40 @@ fn build_php_handler_snippet(server_dir: &std::path::Path, php_version: Option<&
     }
 }
 
+fn sync_project_php_marker(document_root: &str, php_version: Option<&str>) {
+    let trimmed_root = document_root.trim();
+    if trimmed_root.is_empty() {
+        return;
+    }
+    let doc_path = std::path::PathBuf::from(trimmed_root);
+    let project_root = if doc_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.eq_ignore_ascii_case("public"))
+        .unwrap_or(false)
+    {
+        doc_path.parent().unwrap_or(&doc_path).to_path_buf()
+    } else {
+        doc_path
+    };
+
+    if !project_root.exists() {
+        return;
+    }
+
+    let marker = project_root.join(".envku-php");
+    match php_version.map(|v| v.trim().to_lowercase()) {
+        Some(ver) if !ver.is_empty() && ver != "default" && ver != "unknown" => {
+            let _ = fs::write(&marker, format!("{}\n", ver));
+        }
+        _ => {
+            if marker.exists() {
+                let _ = fs::remove_file(&marker);
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub fn add_project(
     domain: String,
@@ -538,6 +572,12 @@ pub fn add_project(
     php_version: Option<String>,
 ) -> Result<String, String> {
     let server_dir = get_server_dir_path();
+
+    // Sinkronkan marker .envku-php agar terminal (php/composer) di folder proyek otomatis memakai versi PHP proyek
+    if !is_node {
+        sync_project_php_marker(&document_root, php_version.as_deref());
+        let _ = crate::platform::env_path::ensure_php_shim();
+    }
     
     #[cfg(target_os = "linux")]
     {
