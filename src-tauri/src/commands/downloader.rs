@@ -24,7 +24,7 @@ fn get_component_urls(component_id: &str) -> Result<ComponentUrls<'static>, Stri
     match component_id {
         "apache" => Ok(ComponentUrls {
             primary: "https://envku.subly.my.id/packages/win/apache2.4.zip",
-            fallback: "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.68-260617-Win64-VS18.zip",
+            fallback: "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip",
         }),
         "php86" => Ok(ComponentUrls {
             primary: "https://envku.subly.my.id/packages/win/php8.6.zip",

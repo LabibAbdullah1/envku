@@ -20,7 +20,7 @@ const PACKAGES = [
     name: "Apache 2.4 (Windows)",
     destDir: path.join(PACKAGES_DIR, "win"),
     fileName: "apache2.4.zip",
-    url: "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.68-260617-Win64-VS18.zip"
+    url: "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip"
   },
   {
     name: "PHP 8.2 (Windows)",
