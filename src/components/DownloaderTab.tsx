@@ -133,6 +133,14 @@ export default function DownloaderTab({
       installedPath: getPath("mailpit\\mailpit.exe", "mailpit/mailpit"),
       tag: "SMTP / Mail",
     },
+    {
+      id: "git",
+      name: "Git Version Control",
+      category: "tools",
+      description: isLinux ? "Version control Git sistem via apt." : "MinGit 2.56 portabel (x64) untuk clone, commit, dan push ke GitHub/GitLab.",
+      installedPath: getPath("git\\cmd\\git.exe", "git"),
+      tag: "MinGit v2.56",
+    },
   ];
 
   const categories = [

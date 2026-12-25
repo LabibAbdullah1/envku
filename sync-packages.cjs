@@ -77,6 +77,12 @@ const PACKAGES = [
     url: "https://github.com/axllent/mailpit/releases/download/v1.21.8/mailpit-windows-amd64.zip"
   },
   {
+    name: "Git for Windows (MinGit)",
+    destDir: path.join(PACKAGES_DIR, "win"),
+    fileName: "git.zip",
+    url: "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip"
+  },
+  {
     name: "Mailpit Server (Linux)",
     destDir: path.join(PACKAGES_DIR, "linux"),
     fileName: "mailpit.tar.gz",

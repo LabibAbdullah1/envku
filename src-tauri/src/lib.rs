@@ -363,7 +363,10 @@ pub fn run() {
             commands::database::db_update_admin_password,
             commands::database::db_export_sql,
             commands::database::db_import_sql,
-            commands::database::db_open_phpmyadmin_sso
+            commands::database::db_open_phpmyadmin_sso,
+            commands::git::git_get_status,
+            commands::git::git_save_config,
+            commands::git::git_generate_ssh_key
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

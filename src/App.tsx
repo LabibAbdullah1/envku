@@ -21,6 +21,7 @@ import DatabaseManagerTab from "./components/DatabaseManagerTab";
 import ProjectWizardTab from "./components/ProjectWizardTab";
 import PhpSwitcherTab from "./components/PhpSwitcherTab";
 import NodeManagerTab from "./components/NodeManagerTab";
+import GitManagerTab from "./components/GitManagerTab";
 import SupportTab from "./components/SupportTab";
 import { formatFriendlyError } from "./utils/formatError";
 
@@ -46,7 +47,7 @@ export default function App() {
   const isSplash = typeof window !== "undefined" && window.location.search.includes("splash=true");
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<"dashboard" | "downloader" | "services" | "ports" | "database" | "wizard" | "php" | "node" | "support">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "downloader" | "services" | "ports" | "database" | "wizard" | "php" | "node" | "git" | "support">("dashboard");
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -104,7 +105,8 @@ export default function App() {
     `${dir}${sep}www${sep}phpmyadmin`,
     `${dir}${sep}composer${sep}composer.phar`,
     `${dir}${sep}redis`,
-    `${dir}${sep}mailpit${sep}${mailpitFile}`
+    `${dir}${sep}mailpit${sep}${mailpitFile}`,
+    isL ? `${dir}/git` : `${dir}\\git\\cmd\\git.exe`
   ];
 };
 
@@ -710,6 +712,15 @@ export default function App() {
               installingNode={installingNode}
               quickInstallingNode={quickInstallingNode}
               handleQuickInstallNode={handleQuickInstallNode}
+              baseDir={baseDir}
+            />
+          )}
+
+          {activeTab === "git" && (
+            <GitManagerTab
+              showToastMsg={showToastMsg}
+              startDownload={startDownload}
+              activeDownloads={activeDownloads}
               baseDir={baseDir}
             />
           )}

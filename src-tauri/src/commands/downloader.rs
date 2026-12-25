@@ -70,6 +70,10 @@ fn get_component_urls(component_id: &str) -> Result<ComponentUrls<'static>, Stri
             primary: "https://envku.subly.my.id/packages/win/mailpit.zip",
             fallback: "https://github.com/axllent/mailpit/releases/download/v1.21.8/mailpit-windows-amd64.zip",
         }),
+        "git" => Ok(ComponentUrls {
+            primary: "https://envku.subly.my.id/packages/win/git.zip",
+            fallback: "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+        }),
         _ => Err(format!("ID komponen tidak dikenal: {}", component_id)),
     }
 }
@@ -480,6 +484,7 @@ pub async fn download_and_extract(app: AppHandle, component_id: String) -> Resul
             "phpmyadmin" => server_dir.join("www"), // Extracts directly into www
             "redis" => server_dir.join("redis"),
             "mailpit" => server_dir.join("mailpit"),
+            "git" => server_dir.join("git"),
             _ => server_dir.to_path_buf(), // Apache and MySQL go to base C:\server
         };
 
@@ -1307,6 +1312,12 @@ dir /var/lib/redis
             emit_progress(&app, &component_id, 100);
             Ok("Mailpit berhasil diinstal di Linux.".to_string())
         }
+        "git" => {
+            let cmd_str = "export DEBIAN_FRONTEND=noninteractive; apt-get update || true; apt-get install -y git";
+            run_elevated_with_progress(&app, &component_id, 10, 90, vec!["sh".to_string(), "-c".to_string(), cmd_str.to_string()]).await?;
+            emit_progress(&app, &component_id, 100);
+            Ok("Git berhasil diinstal di Linux.".to_string())
+        }
         "phpmyadmin" => {
             emit_progress(&app, &component_id, 10);
             let urls = get_linux_component_urls(&component_id)?;
@@ -1576,6 +1587,21 @@ pub fn delete_component(component_id: String) -> Result<String, String> {
                 fs::remove_dir_all(&path).map_err(|e| format!("Gagal menghapus folder Mailpit: {}", e))?;
             }
             Ok("Mailpit berhasil dihapus.".to_string())
+        }
+        "git" => {
+            #[cfg(target_os = "windows")]
+            {
+                let path = server_dir.join("git");
+                if path.exists() {
+                    fs::remove_dir_all(&path).map_err(|e| format!("Gagal menghapus folder Git: {}", e))?;
+                }
+                Ok("Git portabel berhasil dihapus.".to_string())
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let _ = crate::execute_elevated_command(&["apt-get", "remove", "-y", "git"]);
+                Ok("Git berhasil dihapus.".to_string())
+            }
         }
         "phpmyadmin" => {
             let _ = crate::commands::projects::delete_project("phpmyadmin.test".to_string());

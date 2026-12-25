@@ -7,6 +7,7 @@ import {
   Code,
   Globe,
   Database,
+  GitBranch,
   Bug,
 } from "lucide-react";
 import envkuLogo from "../assets/envku-logo.svg";
@@ -20,6 +21,7 @@ type TabId =
   | "wizard"
   | "php"
   | "node"
+  | "git"
   | "support";
 
 interface SidebarProps {
@@ -45,6 +47,7 @@ const NAV_GROUPS: { label: string; items: { id: TabId; label: string; icon: type
       { id: "database", label: "Database", icon: Database },
       { id: "php", label: "PHP Switcher", icon: Code },
       { id: "node", label: "Node.js / NVM", icon: Globe },
+      { id: "git", label: "Git Config", icon: GitBranch },
     ],
   },
   {

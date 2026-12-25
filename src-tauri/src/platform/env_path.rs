@@ -191,6 +191,7 @@ pub fn register_system_paths() -> Result<(), String> {
         let mysql_bin_path = server_dir.join("mysql").join("bin");
         let pgsql_bin_path = server_dir.join("pgsql").join("bin");
         let redis_path = server_dir.join("redis");
+        let git_cmd_path = server_dir.join("git").join("cmd");
 
         let mut paths_to_add = Vec::new();
         if bin_shim_path.exists() {
@@ -210,6 +211,9 @@ pub fn register_system_paths() -> Result<(), String> {
         }
         if redis_path.exists() {
             paths_to_add.push(redis_path.to_string_lossy().to_string());
+        }
+        if git_cmd_path.exists() {
+            paths_to_add.push(git_cmd_path.to_string_lossy().to_string());
         }
 
         if paths_to_add.is_empty() {
